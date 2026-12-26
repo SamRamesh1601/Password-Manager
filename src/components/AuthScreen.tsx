@@ -4,24 +4,25 @@ import { Eye, EyeOff, LockKeyhole, LogIn, ShieldCheck, UserPlus } from "lucide-r
 import { MASTER_PASSWORD_MIN_LENGTH } from "../services/authCrypto";
 import { paperTokens } from "../theme";
 
-export type AuthMode = "signin" | "register" | "unlock";
+export type AuthMode = "signin" | "register";
 
-export type AuthSubmit =
-    | { mode: "signin" | "register"; email: string; password: string; confirmPassword: string }
-    | { mode: "unlock"; password: string };
+export type AuthSubmit = {
+    mode: AuthMode;
+    email: string;
+    password: string;
+    confirmPassword: string;
+};
 
 type Props = {
     mode: AuthMode;
-    userEmail?: string;
     busy: boolean;
     error: string;
     notice: string;
     onSubmit: (values: AuthSubmit) => void;
-    onModeChange: (mode: "signin" | "register") => void;
-    onSignOut: () => void;
+    onModeChange: (mode: AuthMode) => void;
 };
 
-export default function AuthScreen({ mode, userEmail, busy, error, notice, onSubmit, onModeChange, onSignOut }: Props) {
+export default function AuthScreen({ mode, busy, error, notice, onSubmit, onModeChange }: Props) {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
@@ -36,20 +37,14 @@ export default function AuthScreen({ mode, userEmail, busy, error, notice, onSub
     const submit = (event: React.FormEvent) => {
         event.preventDefault();
         if (busy) return;
-        if (mode === "unlock") {
-            onSubmit({ mode, password });
-            return;
-        }
         onSubmit({ mode, email, password, confirmPassword });
     };
 
-    const heading = mode === "signin" ? "Sign in to your vault" : mode === "register" ? "Create your account" : "Unlock your vault";
+    const heading = mode === "signin" ? "Sign in to your vault" : "Create your account";
     const description =
         mode === "signin"
             ? "Enter your account email and master password to decrypt your synced vault."
-            : mode === "register"
-              ? "Create an account to sync your encrypted vault across devices. Your master password never leaves this browser."
-              : "Enter your master password to decrypt your vault on this device.";
+            : "Create an account to sync your encrypted vault across devices. Your master password never leaves this browser.";
 
     return (
         <Paper
@@ -91,48 +86,27 @@ export default function AuthScreen({ mode, userEmail, busy, error, notice, onSub
                     {description}
                 </Typography>
             </Box>
-            {mode === "unlock" && userEmail && (
-                <Box
-                    title={userEmail}
-                    sx={{
-                        px: 1.5,
-                        py: 1.25,
-                        borderRadius: 2,
-                        bgcolor: paperTokens.sheetMuted,
-                        border: `1px solid ${paperTokens.rule}`,
-                        typography: "body2",
-                        fontWeight: 600,
-                        textAlign: "center",
-                        overflowWrap: "anywhere",
-                    }}
-                >
-                    {userEmail}
-                </Box>
-            )}
             {notice && !error && (
                 <Alert severity="info" role="status" sx={{ py: 0.25 }}>
                     {notice}
                 </Alert>
             )}
-            {mode !== "unlock" && (
-                <TextField
-                    label="Email"
-                    type="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    autoFocus={mode === "signin"}
-                    autoComplete="email"
-                    required
-                    placeholder="you@example.com"
-                    slotProps={{ htmlInput: { maxLength: 254 } }}
-                />
-            )}
+            <TextField
+                label="Email"
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                autoFocus={mode === "signin"}
+                autoComplete="email"
+                required
+                placeholder="you@example.com"
+                slotProps={{ htmlInput: { maxLength: 254 } }}
+            />
             <TextField
                 label="Master password"
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                autoFocus={mode === "unlock"}
                 autoComplete={mode === "signin" ? "current-password" : "new-password"}
                 required
                 placeholder={mode === "register" ? `At least ${MASTER_PASSWORD_MIN_LENGTH} characters` : "Enter master password"}
@@ -180,26 +154,20 @@ export default function AuthScreen({ mode, userEmail, busy, error, notice, onSub
                 size="large"
                 fullWidth
                 disabled={busy}
-                startIcon={mode === "signin" ? <LogIn size={16} /> : mode === "register" ? <UserPlus size={16} /> : <LockKeyhole size={16} />}
+                startIcon={mode === "signin" ? <LogIn size={16} /> : <UserPlus size={16} />}
                 sx={{ minHeight: 44 }}
             >
-                {busy ? "Please wait…" : mode === "signin" ? "Sign in" : mode === "register" ? "Create account" : "Unlock vault"}
+                {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
             </Button>
-            {mode === "unlock" ? (
-                <Button type="button" variant="text" size="small" onClick={onSignOut} sx={{ alignSelf: "center" }}>
-                    Use a different account
-                </Button>
-            ) : (
-                <Button
-                    type="button"
-                    variant="text"
-                    size="small"
-                    onClick={() => onModeChange(mode === "signin" ? "register" : "signin")}
-                    sx={{ alignSelf: "center" }}
-                >
-                    {mode === "signin" ? "New here? Create an account" : "Already have an account? Sign in"}
-                </Button>
-            )}
+            <Button
+                type="button"
+                variant="text"
+                size="small"
+                onClick={() => onModeChange(mode === "signin" ? "register" : "signin")}
+                sx={{ alignSelf: "center" }}
+            >
+                {mode === "signin" ? "New here? Create an account" : "Already have an account? Sign in"}
+            </Button>
             <Stack
                 direction="row"
                 spacing={1}

@@ -43,18 +43,19 @@ import {
     Trash2,
     X,
 } from "lucide-react";
-import AuthScreen, { type AuthMode, type AuthSubmit } from "./components/AuthScreen";
+import AuthScreen, { type AuthSubmit } from "./components/AuthScreen";
 import CredentialDialog from "./components/CredentialDialog";
 import { toWebUrl } from "./services/address";
 import { ApiError, api, isUnauthorized } from "./services/api";
 import { MASTER_PASSWORD_MIN_LENGTH, deriveAuthKey, isValidEmail, normalizeEmail } from "./services/authCrypto";
 import { downloadVault, readBackup } from "./services/backup";
 import { decryptVault, encryptVault } from "./services/crypto";
+import { clearAuthenticated, markAuthenticated, readAuthenticatedPassword } from "./services/session";
 import { clearLegacyVault, readLegacyVault } from "./services/storage";
 import { paperTokens } from "./theme";
 import type { AuthUser, Credential, EncryptedVault } from "./types";
 
-type Phase = "loading" | "signedOut" | "locked" | "unlocked";
+type Phase = "loading" | "signedOut" | "unlocked";
 
 const serviceIconSx = {
     width: 34,
@@ -114,16 +115,63 @@ export default function App() {
         let cancelled = false;
 
         const restoreSession = async () => {
+            const saved = readAuthenticatedPassword();
+
+            // No sessionStorage auth flag: lock out of the app and return to sign-in.
+            if (!saved) {
+                clearAuthenticated();
+                await api.logout().catch(() => undefined);
+                if (cancelled) return;
+                setUser(null);
+                setAuthMode("signin");
+                setPhase("signedOut");
+                return;
+            }
+
             try {
                 const { user: currentUser } = await api.me();
                 if (cancelled) return;
+                const { vault } = await api.getVault();
+                if (cancelled) return;
+
+                let nextCredentials: Credential[];
+                if (vault) {
+                    try {
+                        const data = await decryptVault(vault, saved.password);
+                        nextCredentials = data.credentials;
+                    } catch {
+                        clearAuthenticated();
+                        await api.logout().catch(() => undefined);
+                        if (cancelled) return;
+                        setUser(null);
+                        setAuthMode("signin");
+                        setAuthNotice("Your saved session could not be unlocked. Please sign in again.");
+                        setPhase("signedOut");
+                        return;
+                    }
+                } else {
+                    // The account exists but its initial vault upload never finished.
+                    const emptyVault = await encryptVault({ version: 1, credentials: [] }, saved.password);
+                    await api.putVault(emptyVault);
+                    if (cancelled) return;
+                    nextCredentials = [];
+                }
+
                 setUser(currentUser);
-                setPhase("locked");
+                setMasterPassword(saved.password);
+                setCredentials(nextCredentials);
+                setPhase("unlocked");
             } catch (error) {
                 if (cancelled) return;
-                if (!isUnauthorized(error)) {
-                    setAuthError(error instanceof Error ? error.message : "Unable to reach the server.");
+                if (isUnauthorized(error)) {
+                    clearAuthenticated();
+                    setUser(null);
+                    setAuthMode("signin");
+                    setAuthNotice("Your session expired. Please sign in again.");
+                    setPhase("signedOut");
+                    return;
                 }
+                setAuthError(error instanceof Error ? error.message : "Unable to reach the server.");
                 setPhase("signedOut");
             }
         };
@@ -193,6 +241,7 @@ export default function App() {
     }
 
     function handleExpiredSession() {
+        clearAuthenticated();
         resetVaultState();
         setUser(null);
         setAuthMode("signin");
@@ -216,31 +265,6 @@ export default function App() {
         let pendingUser: AuthUser | null = null;
 
         try {
-            if (values.mode === "unlock") {
-                const { vault } = await api.getVault();
-                let nextCredentials: Credential[];
-
-                if (vault) {
-                    let data;
-                    try {
-                        data = await decryptVault(vault, values.password);
-                    } catch {
-                        throw new Error("Incorrect master password. Please try again.");
-                    }
-                    nextCredentials = data.credentials;
-                } else {
-                    // The account exists but its initial vault upload never finished.
-                    const emptyVault = await encryptVault({ version: 1, credentials: [] }, values.password);
-                    await api.putVault(emptyVault);
-                    nextCredentials = [];
-                }
-
-                setMasterPassword(values.password);
-                setCredentials(nextCredentials);
-                setPhase("unlocked");
-                return;
-            }
-
             const email = normalizeEmail(values.email);
             if (!isValidEmail(email)) throw new Error("Enter a valid email address.");
             if (!values.password) throw new Error("Enter your master password.");
@@ -287,6 +311,7 @@ export default function App() {
                 }
 
                 pendingUser = null;
+                markAuthenticated(values.password);
                 setMasterPassword(values.password);
                 setCredentials(initialCredentials);
                 setPhase("unlocked");
@@ -302,6 +327,7 @@ export default function App() {
                 try {
                     data = await decryptVault(vault, values.password);
                 } catch {
+                    clearAuthenticated();
                     await api.logout().catch(() => undefined);
                     setUser(null);
                     throw new Error("Unable to decrypt your vault with that master password. Please try again.");
@@ -311,17 +337,18 @@ export default function App() {
                 await api.putVault(await encryptVault(data, values.password));
             }
 
+            markAuthenticated(values.password);
             setMasterPassword(values.password);
             setCredentials(data.credentials);
             setPhase("unlocked");
         } catch (error) {
-            if (values.mode === "unlock" && isUnauthorized(error)) {
-                handleExpiredSession();
-                return;
-            }
             if (pendingUser) {
-                setPhase("locked");
-                setAuthError("Your account was created, but the vault could not be saved. Enter your master password to finish setting it up.");
+                await api.logout().catch(() => undefined);
+                clearAuthenticated();
+                setUser(null);
+                setAuthMode("signin");
+                setPhase("signedOut");
+                setAuthError("Your account was created, but the vault could not be saved. Please sign in to finish setting it up.");
                 return;
             }
             setAuthError(error instanceof Error ? error.message : "Something went wrong. Please try again.");
@@ -397,14 +424,8 @@ export default function App() {
         }
     }
 
-    function lock() {
-        resetVaultState();
-        setAuthError("");
-        setAuthNotice("");
-        setPhase("locked");
-    }
-
     async function logout() {
+        clearAuthenticated();
         try {
             await api.logout();
         } catch {
@@ -445,7 +466,6 @@ export default function App() {
             );
         }
 
-        const mode: AuthMode = phase === "locked" ? "unlock" : authMode;
         return (
             <Box
                 component="main"
@@ -459,14 +479,12 @@ export default function App() {
                 }}
             >
                 <AuthScreen
-                    mode={mode}
-                    userEmail={user?.email}
+                    mode={authMode}
                     busy={authBusy}
                     error={authError}
                     notice={authNotice}
                     onSubmit={handleAuthSubmit}
                     onModeChange={changeAuthMode}
-                    onSignOut={logout}
                 />
             </Box>
         );
@@ -612,9 +630,6 @@ export default function App() {
                         >
                             {user?.email}
                         </Typography>
-                        <Button color="inherit" size="small" startIcon={<LockKeyhole size={15} />} onClick={lock} sx={{ whiteSpace: "nowrap" }}>
-                            Lock
-                        </Button>
                         <Button color="inherit" size="small" startIcon={<LogOut size={15} />} onClick={logout} sx={{ whiteSpace: "nowrap" }}>
                             Log out
                         </Button>
