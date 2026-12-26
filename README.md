@@ -4,7 +4,7 @@ A password vault with a **Fastify + MySQL** backend. Accounts are authenticated 
 
 ## Features
 
-- Account creation, sign-in, lock/unlock, and sign-out
+- Account creation, sign-in, and sign-out, with tab-scoped auto-restore after a browser refresh (`sessionStorage` auth flag)
 - Per-user encrypted vault stored in MySQL via a Fastify REST API
 - HttpOnly session cookies, scrypt-hashed login verifiers, rate-limited auth endpoints
 - Credential table: add, edit, delete, search, reveal/copy passwords, notes
@@ -126,7 +126,8 @@ Deleting a user cascades to their sessions and vault.
 
 - **Zero-knowledge vault:** the vault is encrypted as a whole with AES-256-GCM using a key derived from the master password with PBKDF2-HMAC-SHA-256 (600,000 iterations, random 16-byte salt and 12-byte nonce per save). The server never receives the master password or plaintext credentials.
 - **Login verifier:** `authKey = PBKDF2-SHA-256(master password, "personal-password-manager:auth:v1:" + email, 600,000)` as hex. The server hashes it with scrypt (`N=16384, r=8, p=1`, random salt) and compares in constant time. Unknown emails still run a dummy scrypt verification to reduce timing differences.
-- **Sessions:** random 256-bit token in an `HttpOnly`, `SameSite=Lax` cookie (`Secure` when `COOKIE_SECURE=true`, the default in production). Only the SHA-256 hash of the token is stored. Sessions expire after `SESSION_TTL_DAYS` (default 14) and are revoked on logout. The master password is kept in memory only (no `sessionStorage`).
+- **Sessions:** random 256-bit token in an `HttpOnly`, `SameSite=Lax` cookie (`Secure` when `COOKIE_SECURE=true`, the default in production). Only the SHA-256 hash of the token is stored. Sessions expire after `SESSION_TTL_DAYS` (default 14) and are revoked on logout.
+- **Tab-scoped unlock state:** after sign-in/registration an auth flag (`pm-authenticated`) and the master password are stored in `sessionStorage` for that tab, so a browser refresh restores the credential table directly. `sessionStorage` is cleared when the tab closes; logout removes both keys, and loading the app without the flag revokes the server session and returns to the sign-in screen. Because `sessionStorage` is readable by scripts running in the page, this trades some protection against XSS for refresh persistence.
 - **Rate limiting:** `/api/auth/register` and `/api/auth/login` are limited to `AUTH_RATE_LIMIT_MAX` requests per IP per minute (default 20).
 - **Over HTTPS:** the Docker setup terminates TLS at Nginx. In any other deployment, serve the app over HTTPS and set `COOKIE_SECURE=true`.
 - **MySQL transport:** `DB_ALLOW_PUBLIC_KEY_RETRIEVAL=true` is the default so MySQL 8's `caching_sha2_password` works over localhost and the private compose network. For a remote database, disable it and use TLS or a pinned `serverPublicKey`.
@@ -138,7 +139,8 @@ Deleting a user cascades to their sessions and vault.
 ```
 src/                      React frontend (Material UI with a warm "Paper" color-token theme)
   theme.ts                    MUI theme + Paper color tokens
-  components/AuthScreen.tsx   Sign in / create account / unlock screens
+  components/AuthScreen.tsx   Sign in / create account screens
+  services/session.ts         sessionStorage auth flag for tab-scoped auto-restore
   services/api.ts             Fetch wrapper for /api
   services/authCrypto.ts      authKey derivation and input validation
   services/crypto.ts          Vault encryption (AES-256-GCM)
