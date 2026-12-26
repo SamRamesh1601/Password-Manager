@@ -1,7 +1,7 @@
 services:
-  password-manager:
-    build: .
-    container_name: password-manager
-    restart: unless-stopped
-    ports:
-      - "0.0.0.0:8085:80"
+    password-manager:
+        build: .
+        container_name: password-manager
+        restart: unless-stopped
+        ports:
+            - "0.0.0.0:8085:80"
