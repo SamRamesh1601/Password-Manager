@@ -72,25 +72,25 @@ export default function CredentialDialog({ open, initial, onClose, onSave }: Pro
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={`${id}-heading`}
-                className="max-h-[calc(100vh-40px)] w-full max-w-[520px] overflow-auto rounded-2xl border border-paper-rule bg-paper-sheet p-5 shadow-dialog sm:p-6"
+                className="max-h-[calc(100vh-40px)] w-full max-w-[540px] overflow-auto rounded-2xl border border-paper-rule bg-paper-sheet p-5 shadow-dialog sm:p-7"
             >
                 <form onSubmit={submit}>
                     <div className="flex items-start justify-between gap-4">
                         <div>
-                            <h2 id={`${id}-heading`} className="text-xl leading-snug font-bold tracking-tight text-paper-ink">
+                            <h2 id={`${id}-heading`} className="text-2xl leading-snug font-bold tracking-tight text-paper-ink">
                                 {initial ? "Edit credential" : "Add credential"}
                             </h2>
-                            <p className="mt-1 text-[13px] text-paper-ink-soft">Store the login details in your encrypted vault.</p>
+                            <p className="mt-1 text-[15px] leading-normal text-paper-ink-soft">Store the login details in your encrypted vault.</p>
                         </div>
-                        <button type="button" onClick={onClose} aria-label="Close" className={`${iconButton} -mt-1 -mr-1`}>
-                            <X size={19} aria-hidden="true" />
+                        <button type="button" onClick={onClose} aria-label="Close" className={`${iconButton} -mt-1.5 -mr-1.5`}>
+                            <X size={21} aria-hidden="true" />
                         </button>
                     </div>
 
-                    <div className="mt-5 flex flex-col gap-4">
+                    <div className="mt-6 flex flex-col gap-4">
                         <div>
                             <div className="mb-1.5 flex items-center gap-1">
-                                <label htmlFor={`${id}-title`} className="block text-sm font-medium text-paper-ink">
+                                <label htmlFor={`${id}-title`} className="block text-[15px] font-medium text-paper-ink">
                                     Title
                                 </label>
                                 <span className="text-paper-danger" aria-hidden="true">*</span>
@@ -133,15 +133,15 @@ export default function CredentialDialog({ open, initial, onClose, onSave }: Pro
                                     onChange={(event) => update("password", event.target.value)}
                                     placeholder="Enter password"
                                     autoComplete="new-password"
-                                    className={`${inputClass} pr-10`}
+                                    className={`${inputClass} pr-12`}
                                 />
                                 <button
                                     type="button"
                                     onClick={() => setVisible((current) => !current)}
                                     aria-label={visible ? "Hide password" : "Show password"}
-                                    className="absolute top-1/2 right-1.5 inline-grid h-7 w-7 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-paper-ink-soft transition hover:bg-paper-sheet-hover hover:text-paper-ink focus-visible:ring-[3px] focus-visible:ring-paper-accent/20 focus-visible:outline-none"
+                                    className="absolute top-1/2 right-1 inline-grid h-9 w-9 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-paper-ink-soft transition hover:bg-paper-sheet-hover hover:text-paper-ink focus-visible:ring-[3px] focus-visible:ring-paper-accent/20 focus-visible:outline-none"
                                 >
-                                    {visible ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+                                    {visible ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
                                 </button>
                             </div>
                         </div>
@@ -169,12 +169,12 @@ export default function CredentialDialog({ open, initial, onClose, onSave }: Pro
                                 onChange={(event) => update("notes", event.target.value)}
                                 placeholder="Additional information..."
                                 rows={3}
-                                className={`${inputClass} min-h-[74px] resize-y`}
+                                className={`${inputClass} resize-y`}
                             />
                         </div>
                     </div>
 
-                    <div className="mt-5 flex justify-end gap-2">
+                    <div className="mt-6 flex justify-end gap-2.5">
                         <button type="button" onClick={onClose} className={outlineButton}>
                             Cancel
                         </button>

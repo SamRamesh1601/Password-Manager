@@ -9,6 +9,7 @@ A password vault with a **Fastify + MySQL** backend. Accounts are authenticated 
 - HttpOnly session cookies, scrypt-hashed login verifiers, rate-limited auth endpoints
 - Credential table: add, edit, delete, search, reveal/copy passwords, notes
 - Tailwind CSS interface built around a warm "Paper" design-token theme, responsive credential cards on small screens, and a floating row action menu
+- Larger, easier-to-read typography and 44px+ button/input targets for accessibility
 - One-click opening of a credential's IP address/host in a new browser tab
 - Encrypted JSON import/export
 - Automatic migration of a pre-account local (IndexedDB) vault when creating an account with the same master password

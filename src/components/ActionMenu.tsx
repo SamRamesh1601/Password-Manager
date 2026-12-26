@@ -12,7 +12,7 @@ type Props = {
 };
 
 const itemClass =
-    "flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] text-paper-ink transition hover:bg-paper-sheet-hover focus-visible:bg-paper-sheet-hover focus-visible:ring-[3px] focus-visible:ring-paper-accent/20 focus-visible:outline-none";
+    "flex min-h-[44px] w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[15px] leading-5 text-paper-ink transition hover:bg-paper-sheet-hover focus-visible:bg-paper-sheet-hover focus-visible:ring-[3px] focus-visible:ring-paper-accent/20 focus-visible:outline-none";
 
 /**
  * Row action popup rendered in a portal at the document root and positioned
@@ -29,8 +29,8 @@ export default function ActionMenu({ anchorEl, title, onEdit, onCopyUsername, on
         const updatePosition = () => {
             const trigger = anchorEl.getBoundingClientRect();
             const menu = menuRef.current;
-            const menuWidth = menu?.offsetWidth ?? 188;
-            const menuHeight = menu?.offsetHeight ?? 136;
+            const menuWidth = menu?.offsetWidth ?? 210;
+            const menuHeight = menu?.offsetHeight ?? 150;
             const margin = 8;
 
             const left = Math.min(
@@ -97,14 +97,14 @@ export default function ActionMenu({ anchorEl, title, onEdit, onCopyUsername, on
                     left: position?.left ?? 0,
                     visibility: position ? "visible" : "hidden",
                 }}
-                className="fixed z-50 min-w-[188px] rounded-xl border border-paper-rule bg-paper-sheet p-1.5 shadow-menu"
+                className="fixed z-50 min-w-[210px] rounded-xl border border-paper-rule bg-paper-sheet p-2 shadow-menu"
             >
                 <button type="button" role="menuitem" className={itemClass} onClick={onEdit}>
-                    <Pencil size={15} aria-hidden="true" />
+                    <Pencil size={17} aria-hidden="true" />
                     <span>Edit</span>
                 </button>
                 <button type="button" role="menuitem" className={itemClass} onClick={onCopyUsername}>
-                    <Copy size={15} aria-hidden="true" />
+                    <Copy size={17} aria-hidden="true" />
                     <span>Copy username</span>
                 </button>
                 <button
@@ -113,7 +113,7 @@ export default function ActionMenu({ anchorEl, title, onEdit, onCopyUsername, on
                     className={`${itemClass} text-paper-danger hover:bg-[#fbeeec] focus-visible:bg-[#fbeeec]`}
                     onClick={onDelete}
                 >
-                    <Trash2 size={15} aria-hidden="true" />
+                    <Trash2 size={17} aria-hidden="true" />
                     <span>Delete</span>
                 </button>
             </div>
