@@ -1,7 +1,7 @@
 const AUTH_KDF_ITERATIONS = 600_000;
 const encoder = new TextEncoder();
 
-export const MASTER_PASSWORD_MIN_LENGTH = 12;
+export const MASTER_PASSWORD_MIN_LENGTH = 8;
 
 export function normalizeEmail(email: string): string {
     return email.trim().toLowerCase();

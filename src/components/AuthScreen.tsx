@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
-import { Alert, Box, Button, IconButton, InputAdornment, Paper, Stack, TextField, Typography } from "@mui/material";
+import { useEffect, useId, useState } from "react";
 import { Eye, EyeOff, LockKeyhole, LogIn, ShieldCheck, UserPlus } from "lucide-react";
 import { MASTER_PASSWORD_MIN_LENGTH } from "../services/authCrypto";
-import { paperTokens } from "../theme";
+import { dangerAlert, infoAlert, inputClass, primaryButton } from "../ui";
 
 export type AuthMode = "signin" | "register";
 
@@ -23,6 +22,7 @@ type Props = {
 };
 
 export default function AuthScreen({ mode, busy, error, notice, onSubmit, onModeChange }: Props) {
+    const id = useId();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
@@ -47,143 +47,124 @@ export default function AuthScreen({ mode, busy, error, notice, onSubmit, onMode
             : "Create an account to sync your encrypted vault across devices. Your master password never leaves this browser.";
 
     return (
-        <Paper
-            component="form"
+        <form
             onSubmit={submit}
-            variant="outlined"
-            sx={{
-                width: "100%",
-                maxWidth: 408,
-                p: { xs: 2.5, sm: 4 },
-                borderRadius: 4,
-                bgcolor: "background.paper",
-                borderColor: paperTokens.rule,
-                boxShadow: "0 16px 40px rgba(60, 48, 30, 0.08)",
-                display: "flex",
-                flexDirection: "column",
-                gap: 2,
-            }}
+            noValidate={false}
+            className="flex w-full max-w-[408px] flex-col gap-5 rounded-2xl border border-paper-rule bg-paper-sheet p-6 shadow-auth sm:p-8"
         >
-            <Box
-                sx={{
-                    width: 52,
-                    height: 52,
-                    mx: "auto",
-                    borderRadius: 3,
-                    display: "grid",
-                    placeItems: "center",
-                    bgcolor: "primary.light",
-                    color: "primary.main",
-                }}
-            >
-                <ShieldCheck size={26} />
-            </Box>
-            <Box sx={{ textAlign: "center" }}>
-                <Typography variant="h2" component="h1" sx={{ mb: 0.75, fontSize: "1.4rem" }}>
-                    {heading}
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
-                    {description}
-                </Typography>
-            </Box>
+            <div className="mx-auto grid h-[52px] w-[52px] place-items-center rounded-xl bg-paper-accent-soft text-paper-accent">
+                <ShieldCheck size={26} aria-hidden="true" />
+            </div>
+            <div className="text-center">
+                <h1 className="mb-2 text-[1.4rem] leading-tight font-bold tracking-tight text-paper-ink">{heading}</h1>
+                <p className="text-[13px] leading-relaxed text-paper-ink-soft">{description}</p>
+            </div>
+
             {notice && !error && (
-                <Alert severity="info" role="status" sx={{ py: 0.25 }}>
-                    {notice}
-                </Alert>
+                <div role="status" className={infoAlert}>
+                    <span>{notice}</span>
+                </div>
             )}
-            <TextField
-                label="Email"
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                autoFocus={mode === "signin"}
-                autoComplete="email"
-                required
-                placeholder="you@example.com"
-                slotProps={{ htmlInput: { maxLength: 254 } }}
-            />
-            <TextField
-                label="Master password"
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                autoComplete={mode === "signin" ? "current-password" : "new-password"}
-                required
-                placeholder={mode === "register" ? `At least ${MASTER_PASSWORD_MIN_LENGTH} characters` : "Enter master password"}
-                slotProps={{
-                    input: {
-                        endAdornment: (
-                            <InputAdornment position="end">
-                                <IconButton
-                                    size="small"
-                                    edge="end"
-                                    onClick={() => setShowPassword((visible) => !visible)}
-                                    aria-label={showPassword ? "Hide password" : "Show password"}
-                                >
-                                    {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                                </IconButton>
-                            </InputAdornment>
-                        ),
-                    },
-                }}
-            />
+
+            <div>
+                <div className="mb-1.5 flex items-center gap-1">
+                    <label htmlFor={`${id}-email`} className="block text-sm font-medium text-paper-ink">
+                        Email
+                    </label>
+                    <span className="text-paper-danger" aria-hidden="true">*</span>
+                </div>
+                <input
+                    id={`${id}-email`}
+                    type="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    autoFocus={mode === "signin"}
+                    autoComplete="email"
+                    required
+                    maxLength={254}
+                    placeholder="you@example.com"
+                    className={inputClass}
+                />
+            </div>
+
+            <div>
+                <div className="mb-1.5 flex items-center gap-1">
+                    <label htmlFor={`${id}-password`} className="block text-sm font-medium text-paper-ink">
+                        Master password
+                    </label>
+                    <span className="text-paper-danger" aria-hidden="true">*</span>
+                </div>
+                <div className="relative">
+                    <input
+                        id={`${id}-password`}
+                        type={showPassword ? "text" : "password"}
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                        autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                        required
+                        placeholder={mode === "register" ? `At least ${MASTER_PASSWORD_MIN_LENGTH} characters` : "Enter master password"}
+                        className={`${inputClass} pr-10`}
+                    />
+                    <button
+                        type="button"
+                        onClick={() => setShowPassword((visible) => !visible)}
+                        aria-label={showPassword ? "Hide password" : "Show password"}
+                        className="absolute top-1/2 right-1.5 inline-grid h-7 w-7 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-paper-ink-soft transition hover:bg-paper-sheet-hover hover:text-paper-ink focus-visible:ring-[3px] focus-visible:ring-paper-accent/20 focus-visible:outline-none"
+                    >
+                        {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+                    </button>
+                </div>
+            </div>
+
             {mode === "register" && (
                 <>
-                    <TextField
-                        label="Confirm master password"
-                        type="password"
-                        value={confirmPassword}
-                        onChange={(event) => setConfirmPassword(event.target.value)}
-                        autoComplete="new-password"
-                        required
-                        placeholder="Re-enter master password"
-                    />
-                    <Typography variant="caption" color="text.secondary" sx={{ mt: -1 }}>
+                    <div>
+                        <div className="mb-1.5 flex items-center gap-1">
+                            <label htmlFor={`${id}-confirm`} className="block text-sm font-medium text-paper-ink">
+                                Confirm master password
+                            </label>
+                            <span className="text-paper-danger" aria-hidden="true">*</span>
+                        </div>
+                        <input
+                            id={`${id}-confirm`}
+                            type="password"
+                            value={confirmPassword}
+                            onChange={(event) => setConfirmPassword(event.target.value)}
+                            autoComplete="new-password"
+                            required
+                            placeholder="Re-enter master password"
+                            className={inputClass}
+                        />
+                    </div>
+                    <p className="-mt-3 text-[11px] leading-normal text-paper-ink-soft">
                         Use at least {MASTER_PASSWORD_MIN_LENGTH} characters. The master password encrypts your vault and cannot be recovered if you forget it.
-                    </Typography>
+                    </p>
                 </>
             )}
+
             {error && (
-                <Alert severity="error" role="alert">
-                    {error}
-                </Alert>
+                <div role="alert" className={dangerAlert}>
+                    <span>{error}</span>
+                </div>
             )}
-            <Button
-                type="submit"
-                variant="contained"
-                size="large"
-                fullWidth
-                disabled={busy}
-                startIcon={mode === "signin" ? <LogIn size={16} /> : <UserPlus size={16} />}
-                sx={{ minHeight: 44 }}
-            >
+
+            <button type="submit" disabled={busy} className={`${primaryButton} min-h-[44px] w-full`}>
+                {mode === "signin" ? <LogIn size={16} aria-hidden="true" /> : <UserPlus size={16} aria-hidden="true" />}
                 {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
-            </Button>
-            <Button
+            </button>
+
+            <button
                 type="button"
-                variant="text"
-                size="small"
                 onClick={() => onModeChange(mode === "signin" ? "register" : "signin")}
-                sx={{ alignSelf: "center" }}
+                className="cursor-pointer self-center rounded-lg px-2 py-1 text-xs font-semibold text-paper-accent transition hover:text-paper-accent-dark hover:underline focus-visible:ring-[3px] focus-visible:ring-paper-accent/20 focus-visible:outline-none"
             >
                 {mode === "signin" ? "New here? Create an account" : "Already have an account? Sign in"}
-            </Button>
-            <Stack
-                direction="row"
-                spacing={1}
-                sx={{
-                    pt: 1.75,
-                    borderTop: `1px solid ${paperTokens.rule}`,
-                    color: "text.secondary",
-                    alignItems: "center",
-                    justifyContent: "center",
-                }}
-            >
-                <LockKeyhole size={14} />
-                <Typography variant="caption" color="text.secondary" sx={{ textAlign: "center" }}>
-                    Your vault is encrypted in this browser before it is sent to the server.
-                </Typography>
-            </Stack>
-        </Paper>
+            </button>
+
+            <div className="flex items-center justify-center gap-2 border-t border-paper-rule pt-4 text-paper-ink-soft">
+                <LockKeyhole size={14} aria-hidden="true" className="shrink-0" />
+                <p className="text-center text-[11px] leading-normal">Your vault is encrypted in this browser before it is sent to the server.</p>
+            </div>
+        </form>
     );
 }
