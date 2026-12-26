@@ -50,14 +50,14 @@ export default function AuthScreen({ mode, busy, error, notice, onSubmit, onMode
         <form
             onSubmit={submit}
             noValidate={false}
-            className="flex w-full max-w-[408px] flex-col gap-5 rounded-2xl border border-paper-rule bg-paper-sheet p-6 shadow-auth sm:p-8"
+            className="flex w-full max-w-[440px] flex-col gap-5 rounded-2xl border border-paper-rule bg-paper-sheet p-6 shadow-auth sm:p-9"
         >
-            <div className="mx-auto grid h-[52px] w-[52px] place-items-center rounded-xl bg-paper-accent-soft text-paper-accent">
-                <ShieldCheck size={26} aria-hidden="true" />
+            <div className="mx-auto grid h-14 w-14 place-items-center rounded-xl bg-paper-accent-soft text-paper-accent">
+                <ShieldCheck size={28} aria-hidden="true" />
             </div>
             <div className="text-center">
-                <h1 className="mb-2 text-[1.4rem] leading-tight font-bold tracking-tight text-paper-ink">{heading}</h1>
-                <p className="text-[13px] leading-relaxed text-paper-ink-soft">{description}</p>
+                <h1 className="mb-2 text-2xl leading-tight font-bold tracking-tight text-paper-ink">{heading}</h1>
+                <p className="text-[15px] leading-relaxed text-paper-ink-soft">{description}</p>
             </div>
 
             {notice && !error && (
@@ -68,7 +68,7 @@ export default function AuthScreen({ mode, busy, error, notice, onSubmit, onMode
 
             <div>
                 <div className="mb-1.5 flex items-center gap-1">
-                    <label htmlFor={`${id}-email`} className="block text-sm font-medium text-paper-ink">
+                    <label htmlFor={`${id}-email`} className="block text-[15px] font-medium text-paper-ink">
                         Email
                     </label>
                     <span className="text-paper-danger" aria-hidden="true">*</span>
@@ -89,7 +89,7 @@ export default function AuthScreen({ mode, busy, error, notice, onSubmit, onMode
 
             <div>
                 <div className="mb-1.5 flex items-center gap-1">
-                    <label htmlFor={`${id}-password`} className="block text-sm font-medium text-paper-ink">
+                    <label htmlFor={`${id}-password`} className="block text-[15px] font-medium text-paper-ink">
                         Master password
                     </label>
                     <span className="text-paper-danger" aria-hidden="true">*</span>
@@ -103,15 +103,15 @@ export default function AuthScreen({ mode, busy, error, notice, onSubmit, onMode
                         autoComplete={mode === "signin" ? "current-password" : "new-password"}
                         required
                         placeholder={mode === "register" ? `At least ${MASTER_PASSWORD_MIN_LENGTH} characters` : "Enter master password"}
-                        className={`${inputClass} pr-10`}
+                        className={`${inputClass} pr-12`}
                     />
                     <button
                         type="button"
                         onClick={() => setShowPassword((visible) => !visible)}
                         aria-label={showPassword ? "Hide password" : "Show password"}
-                        className="absolute top-1/2 right-1.5 inline-grid h-7 w-7 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-paper-ink-soft transition hover:bg-paper-sheet-hover hover:text-paper-ink focus-visible:ring-[3px] focus-visible:ring-paper-accent/20 focus-visible:outline-none"
+                        className="absolute top-1/2 right-1 inline-grid h-9 w-9 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-paper-ink-soft transition hover:bg-paper-sheet-hover hover:text-paper-ink focus-visible:ring-[3px] focus-visible:ring-paper-accent/20 focus-visible:outline-none"
                     >
-                        {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+                        {showPassword ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
                     </button>
                 </div>
             </div>
@@ -120,7 +120,7 @@ export default function AuthScreen({ mode, busy, error, notice, onSubmit, onMode
                 <>
                     <div>
                         <div className="mb-1.5 flex items-center gap-1">
-                            <label htmlFor={`${id}-confirm`} className="block text-sm font-medium text-paper-ink">
+                            <label htmlFor={`${id}-confirm`} className="block text-[15px] font-medium text-paper-ink">
                                 Confirm master password
                             </label>
                             <span className="text-paper-danger" aria-hidden="true">*</span>
@@ -136,7 +136,7 @@ export default function AuthScreen({ mode, busy, error, notice, onSubmit, onMode
                             className={inputClass}
                         />
                     </div>
-                    <p className="-mt-3 text-[11px] leading-normal text-paper-ink-soft">
+                    <p className="-mt-2.5 text-[13px] leading-relaxed text-paper-ink-soft">
                         Use at least {MASTER_PASSWORD_MIN_LENGTH} characters. The master password encrypts your vault and cannot be recovered if you forget it.
                     </p>
                 </>
@@ -148,22 +148,22 @@ export default function AuthScreen({ mode, busy, error, notice, onSubmit, onMode
                 </div>
             )}
 
-            <button type="submit" disabled={busy} className={`${primaryButton} min-h-[44px] w-full`}>
-                {mode === "signin" ? <LogIn size={16} aria-hidden="true" /> : <UserPlus size={16} aria-hidden="true" />}
+            <button type="submit" disabled={busy} className={`${primaryButton} min-h-[48px] w-full`}>
+                {mode === "signin" ? <LogIn size={18} aria-hidden="true" /> : <UserPlus size={18} aria-hidden="true" />}
                 {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
             </button>
 
             <button
                 type="button"
                 onClick={() => onModeChange(mode === "signin" ? "register" : "signin")}
-                className="cursor-pointer self-center rounded-lg px-2 py-1 text-xs font-semibold text-paper-accent transition hover:text-paper-accent-dark hover:underline focus-visible:ring-[3px] focus-visible:ring-paper-accent/20 focus-visible:outline-none"
+                className="inline-flex min-h-[40px] cursor-pointer items-center justify-center self-center rounded-lg px-3 py-2 text-sm font-semibold text-paper-accent transition hover:text-paper-accent-dark hover:underline focus-visible:ring-[3px] focus-visible:ring-paper-accent/20 focus-visible:outline-none"
             >
                 {mode === "signin" ? "New here? Create an account" : "Already have an account? Sign in"}
             </button>
 
             <div className="flex items-center justify-center gap-2 border-t border-paper-rule pt-4 text-paper-ink-soft">
-                <LockKeyhole size={14} aria-hidden="true" className="shrink-0" />
-                <p className="text-center text-[11px] leading-normal">Your vault is encrypted in this browser before it is sent to the server.</p>
+                <LockKeyhole size={16} aria-hidden="true" className="shrink-0" />
+                <p className="text-center text-[13px] leading-normal">Your vault is encrypted in this browser before it is sent to the server.</p>
             </div>
         </form>
     );

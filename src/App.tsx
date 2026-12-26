@@ -45,8 +45,8 @@ function useMediaQuery(query: string) {
 }
 
 const serviceIconClass =
-    "grid h-[34px] w-[34px] shrink-0 place-items-center rounded-lg border border-paper-rule bg-paper-sheet-muted text-paper-ink-soft";
-const fieldLabelClass = "mb-1 block text-[10px] font-bold tracking-[0.05em] text-paper-ink-faint uppercase";
+    "grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-paper-rule bg-paper-sheet-muted text-paper-ink-soft";
+const fieldLabelClass = "mb-1 block text-[11px] font-bold tracking-[0.05em] text-paper-ink-faint uppercase";
 
 export default function App() {
     const isCompact = useMediaQuery("(max-width: 899.95px)");
@@ -405,10 +405,10 @@ export default function App() {
             <main className="grid min-h-screen place-items-center bg-paper-canvas text-paper-ink-soft">
                 <div className="flex flex-col items-center gap-3">
                     <div
-                        className="h-6 w-6 animate-spin rounded-full border-2 border-paper-rule border-t-paper-accent"
+                        className="h-7 w-7 animate-spin rounded-full border-2 border-paper-rule border-t-paper-accent"
                         aria-hidden="true"
                     />
-                    <p className="text-[13px]">Loading vault…</p>
+                    <p className="text-sm">Loading vault…</p>
                 </div>
             </main>
         );
@@ -439,7 +439,7 @@ export default function App() {
             onClick={(event) => toggleMenu(item.id, event.currentTarget)}
             className={iconButton}
         >
-            <MoreHorizontal size={19} aria-hidden="true" />
+            <MoreHorizontal size={21} aria-hidden="true" />
         </button>
     );
 
@@ -447,7 +447,7 @@ export default function App() {
         const visible = visibleIds.has(item.id);
         return (
             <div className="flex min-w-0 items-center gap-0.5">
-                <span className="min-w-0 max-w-[124px] truncate font-mono text-xs tracking-[0.04em] text-paper-ink-soft">
+                <span className="min-w-0 max-w-[120px] truncate font-mono text-[13px] tracking-[0.04em] text-paper-ink-soft">
                     {visible ? item.password : "••••••••••••"}
                 </span>
                 <button
@@ -457,7 +457,7 @@ export default function App() {
                     onClick={() => toggleVisible(item.id)}
                     className={iconButtonSmall}
                 >
-                    {visible ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+                    {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
                 </button>
                 <button
                     type="button"
@@ -466,7 +466,7 @@ export default function App() {
                     onClick={() => copyText(item.password, "Password")}
                     className={iconButtonSmall}
                 >
-                    <Copy size={15} aria-hidden="true" />
+                    <Copy size={17} aria-hidden="true" />
                 </button>
             </div>
         );
@@ -475,7 +475,7 @@ export default function App() {
     const renderIpAddress = (item: Credential) =>
         item.ipAddress ? (
             <div className="flex min-w-0 items-center gap-0.5">
-                <p className="min-w-0 truncate text-[13px] text-paper-ink-soft" title={item.ipAddress}>
+                <p className="min-w-0 truncate text-sm text-paper-ink-soft" title={item.ipAddress}>
                     {item.ipAddress}
                 </p>
                 <button
@@ -483,35 +483,35 @@ export default function App() {
                     aria-label={`Open ${item.ipAddress} in a new window`}
                     title={`Open ${item.ipAddress} in a new window`}
                     onClick={() => openIpAddress(item.ipAddress)}
-                    className="inline-grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg text-paper-accent transition hover:bg-paper-accent-soft hover:text-paper-accent-dark focus-visible:ring-[3px] focus-visible:ring-paper-accent/20 focus-visible:outline-none"
+                    className="inline-grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-lg text-paper-accent transition hover:bg-paper-accent-soft hover:text-paper-accent-dark focus-visible:ring-[3px] focus-visible:ring-paper-accent/20 focus-visible:outline-none"
                 >
-                    <ArrowRight size={15} aria-hidden="true" />
+                    <ArrowRight size={17} aria-hidden="true" />
                 </button>
             </div>
         ) : (
-            <p className="text-[13px] text-paper-ink-faint">—</p>
+            <p className="text-sm text-paper-ink-faint">—</p>
         );
 
     return (
         <div className="flex min-h-screen flex-col bg-paper-canvas">
             <header className="sticky top-0 z-30 border-b border-paper-rule bg-paper-sheet/95 backdrop-blur">
-                <div className="mx-auto flex h-[60px] w-full max-w-[1160px] items-center justify-between gap-3 px-4 sm:h-[68px] sm:px-7">
+                <div className="mx-auto flex h-16 w-full max-w-[1160px] items-center justify-between gap-3 px-4 sm:h-[72px] sm:px-7">
                     <div className="flex min-w-0 items-center gap-3">
-                        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-paper-accent-soft text-paper-accent">
-                            <ShieldCheck size={21} aria-hidden="true" />
+                        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-paper-accent-soft text-paper-accent">
+                            <ShieldCheck size={23} aria-hidden="true" />
                         </div>
-                        <span className="text-base font-bold tracking-[0.22em] text-paper-ink uppercase">Vault</span>
+                        <span className="text-[17px] font-bold tracking-[0.22em] text-paper-ink uppercase">Vault</span>
                     </div>
                     <div className="flex min-w-0 items-center gap-1 sm:gap-3">
-                        <span className="hidden items-center gap-2 rounded-lg border border-paper-rule bg-paper-sheet-muted px-2.5 py-1 text-xs font-medium text-paper-ink-soft min-[900px]:inline-flex">
-                            <span className="h-[7px] w-[7px] rounded-full bg-paper-positive" aria-hidden="true" />
+                        <span className="hidden items-center gap-2 rounded-lg border border-paper-rule bg-paper-sheet-muted px-3 py-1.5 text-[13px] font-medium text-paper-ink-soft min-[900px]:inline-flex">
+                            <span className="h-2 w-2 rounded-full bg-paper-positive" aria-hidden="true" />
                             Vault unlocked
                         </span>
-                        <span className="hidden max-w-[180px] truncate text-[13px] font-medium text-paper-ink-soft sm:block" title={user?.email}>
+                        <span className="hidden max-w-[200px] truncate text-sm font-medium text-paper-ink-soft sm:block" title={user?.email}>
                             {user?.email}
                         </span>
                         <button type="button" onClick={logout} className={ghostButton}>
-                            <LogOut size={15} aria-hidden="true" />
+                            <LogOut size={17} aria-hidden="true" />
                             Log out
                         </button>
                     </div>
@@ -521,21 +521,21 @@ export default function App() {
             <section className="mx-auto w-full max-w-[1160px] flex-1 px-4 pt-7 pb-8 sm:px-7 sm:pt-10">
                 <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:mb-8 sm:flex-row sm:items-center">
                     <div className="min-w-0">
-                        <h1 className="mb-1.5 text-[1.5rem] leading-tight font-bold tracking-tight text-paper-ink sm:text-[1.75rem]">Credentials</h1>
-                        <p className="text-[13px] text-paper-ink-soft">Manage your saved login details in one private place.</p>
+                        <h1 className="mb-1.5 text-[26px] leading-tight font-bold tracking-tight text-paper-ink sm:text-[30px]">Credentials</h1>
+                        <p className="text-[15px] text-paper-ink-soft">Manage your saved login details in one private place.</p>
                     </div>
                     <button type="button" onClick={openAddDialog} className={`${primaryButton} shrink-0`}>
-                        <Plus size={17} aria-hidden="true" />
+                        <Plus size={19} aria-hidden="true" />
                         Add credential
                     </button>
                 </div>
 
-                <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
                     <div className="relative min-w-0 flex-1 sm:max-w-[520px]">
                         <Search
-                            size={17}
+                            size={19}
                             aria-hidden="true"
-                            className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-paper-ink-faint"
+                            className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-paper-ink-faint"
                         />
                         <input
                             type="text"
@@ -543,26 +543,26 @@ export default function App() {
                             onChange={(event) => setQuery(event.target.value)}
                             placeholder="Search title, username, IP address…"
                             aria-label="Search credentials"
-                            className="h-11 w-full rounded-[10px] border border-paper-rule-strong bg-paper-sheet py-2 pr-9 pl-9 text-sm text-paper-ink placeholder:text-paper-ink-faint outline-none transition focus:border-paper-accent focus:ring-[3px] focus:ring-paper-accent/15"
+                            className="h-12 w-full rounded-[10px] border border-paper-rule-strong bg-paper-sheet py-2.5 pr-11 pl-10 text-[15px] leading-6 text-paper-ink placeholder:text-paper-ink-faint outline-none transition focus:border-paper-accent focus:ring-[3px] focus:ring-paper-accent/15"
                         />
                         {query && (
                             <button
                                 type="button"
                                 aria-label="Clear search"
                                 onClick={() => setQuery("")}
-                                className="absolute top-1/2 right-2 inline-grid h-7 w-7 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-paper-ink-soft transition hover:bg-paper-sheet-hover hover:text-paper-ink focus-visible:ring-[3px] focus-visible:ring-paper-accent/20 focus-visible:outline-none"
+                                className="absolute top-1/2 right-1.5 inline-grid h-9 w-9 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-paper-ink-soft transition hover:bg-paper-sheet-hover hover:text-paper-ink focus-visible:ring-[3px] focus-visible:ring-paper-accent/20 focus-visible:outline-none"
                             >
-                                <X size={15} aria-hidden="true" />
+                                <X size={17} aria-hidden="true" />
                             </button>
                         )}
                     </div>
                     <div className="flex justify-end gap-2 sm:justify-start">
                         <button type="button" onClick={() => fileInput.current?.click()} className={outlineButton}>
-                            <FileUp size={16} aria-hidden="true" />
+                            <FileUp size={18} aria-hidden="true" />
                             Import
                         </button>
                         <button type="button" onClick={exportVault} className={outlineButton}>
-                            <FileDown size={16} aria-hidden="true" />
+                            <FileDown size={18} aria-hidden="true" />
                             Export
                         </button>
                         <input
@@ -582,26 +582,26 @@ export default function App() {
                             type="button"
                             aria-label="Dismiss"
                             onClick={() => setMessage("")}
-                            className="-my-0.5 inline-grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-md opacity-70 transition hover:bg-paper-accent/10 hover:opacity-100 focus-visible:ring-[3px] focus-visible:ring-paper-accent/20 focus-visible:outline-none"
+                            className="-my-1 inline-grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-md opacity-70 transition hover:bg-paper-accent/10 hover:opacity-100 focus-visible:ring-[3px] focus-visible:ring-paper-accent/20 focus-visible:outline-none"
                         >
-                            <X size={14} aria-hidden="true" />
+                            <X size={16} aria-hidden="true" />
                         </button>
                     </div>
                 )}
 
                 <div className="overflow-hidden rounded-xl border border-paper-rule bg-paper-sheet shadow-card">
                     {filtered.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center gap-2 px-4 py-14 text-center text-paper-ink-faint">
-                            <KeyRound size={26} aria-hidden="true" />
-                            <p className="text-[13px] font-semibold text-paper-ink">
+                        <div className="flex flex-col items-center justify-center gap-2.5 px-4 py-14 text-center text-paper-ink-faint">
+                            <KeyRound size={30} aria-hidden="true" />
+                            <p className="text-[15px] font-semibold text-paper-ink">
                                 {credentials.length ? "No matching credentials" : "Your vault is empty"}
                             </p>
-                            <p className="text-[13px] text-paper-ink-soft">
+                            <p className="text-sm text-paper-ink-soft">
                                 {credentials.length ? "Try another search term." : "Add your first credential to get started."}
                             </p>
                             {!credentials.length && (
-                                <button type="button" onClick={openAddDialog} className={`${primaryButton} mt-1`}>
-                                    <Plus size={16} aria-hidden="true" />
+                                <button type="button" onClick={openAddDialog} className={`${primaryButton} mt-1.5`}>
+                                    <Plus size={18} aria-hidden="true" />
                                     Add credential
                                 </button>
                             )}
@@ -613,18 +613,18 @@ export default function App() {
                                     <div className="flex items-start justify-between gap-2">
                                         <div className="flex min-w-0 flex-1 items-center gap-3">
                                             <div className={serviceIconClass}>
-                                                <KeyRound size={16} aria-hidden="true" />
+                                                <KeyRound size={18} aria-hidden="true" />
                                             </div>
                                             <div className="min-w-0">
-                                                <p className="text-[13px] font-semibold break-words text-paper-ink">{item.title}</p>
-                                                <p className="text-[11px] leading-normal break-words text-paper-ink-soft">
+                                                <p className="text-[15px] leading-snug font-semibold break-words text-paper-ink">{item.title}</p>
+                                                <p className="text-[13px] leading-normal break-words text-paper-ink-soft">
                                                     {item.username || "No username"}
                                                 </p>
                                             </div>
                                         </div>
                                         {renderMenuTrigger(item)}
                                     </div>
-                                    <div className="mt-4 flex flex-col gap-3">
+                                    <div className="mt-4 flex flex-col gap-3.5">
                                         <div>
                                             <span className={fieldLabelClass}>Password</span>
                                             {renderPassword(item)}
@@ -638,7 +638,7 @@ export default function App() {
                                         {item.notes && (
                                             <div>
                                                 <span className={fieldLabelClass}>Notes</span>
-                                                <p className="text-[13px] break-words whitespace-pre-wrap text-paper-ink-soft">{item.notes}</p>
+                                                <p className="text-sm leading-relaxed break-words whitespace-pre-wrap text-paper-ink-soft">{item.notes}</p>
                                             </div>
                                         )}
                                     </div>
@@ -652,31 +652,31 @@ export default function App() {
                                     <tr className="border-b border-paper-rule bg-paper-sheet-muted">
                                         <th
                                             scope="col"
-                                            className="h-11 w-[25%] px-4 text-[11px] font-bold tracking-[0.05em] whitespace-nowrap text-paper-ink-soft uppercase"
+                                            className="h-12 w-[25%] px-4 text-xs font-bold tracking-[0.05em] whitespace-nowrap text-paper-ink-soft uppercase"
                                         >
                                             Title / Username
                                         </th>
                                         <th
                                             scope="col"
-                                            className="h-11 w-[216px] px-4 text-[11px] font-bold tracking-[0.05em] whitespace-nowrap text-paper-ink-soft uppercase"
+                                            className="h-12 w-[236px] px-4 text-xs font-bold tracking-[0.05em] whitespace-nowrap text-paper-ink-soft uppercase"
                                         >
                                             Password
                                         </th>
                                         <th
                                             scope="col"
-                                            className="h-11 w-[176px] px-4 text-[11px] font-bold tracking-[0.05em] whitespace-nowrap text-paper-ink-soft uppercase"
+                                            className="h-12 w-[184px] px-4 text-xs font-bold tracking-[0.05em] whitespace-nowrap text-paper-ink-soft uppercase"
                                         >
                                             IP address
                                         </th>
                                         <th
                                             scope="col"
-                                            className="h-11 px-4 text-[11px] font-bold tracking-[0.05em] whitespace-nowrap text-paper-ink-soft uppercase"
+                                            className="h-12 px-4 text-xs font-bold tracking-[0.05em] whitespace-nowrap text-paper-ink-soft uppercase"
                                         >
                                             Notes
                                         </th>
                                         <th
                                             scope="col"
-                                            className="h-11 w-[60px] px-4 text-right text-[11px] font-bold tracking-[0.05em] whitespace-nowrap text-paper-ink-soft uppercase"
+                                            className="h-12 w-[72px] px-4 text-right text-xs font-bold tracking-[0.05em] whitespace-nowrap text-paper-ink-soft uppercase"
                                         >
                                             <span className="sr-only">Actions</span>
                                         </th>
@@ -688,36 +688,36 @@ export default function App() {
                                             key={item.id}
                                             className="transition-colors hover:bg-paper-sheet-muted/70 [&:last-child>td]:border-b-0"
                                         >
-                                            <td className="h-[68px] border-b border-paper-rule px-4 py-2.5 align-middle">
+                                            <td className="h-[74px] border-b border-paper-rule px-4 py-3 align-middle">
                                                 <div className="flex min-w-0 items-center gap-3">
                                                     <div className={serviceIconClass}>
-                                                        <KeyRound size={16} aria-hidden="true" />
+                                                        <KeyRound size={18} aria-hidden="true" />
                                                     </div>
                                                     <div className="min-w-0">
-                                                        <p className="truncate text-[13px] font-semibold text-paper-ink" title={item.title}>
+                                                        <p className="truncate text-sm leading-5 font-semibold text-paper-ink" title={item.title}>
                                                             {item.title}
                                                         </p>
-                                                        <p className="truncate text-xs text-paper-ink-soft" title={item.username}>
+                                                        <p className="truncate text-[13px] leading-normal text-paper-ink-soft" title={item.username}>
                                                             {item.username || "No username"}
                                                         </p>
                                                     </div>
                                                 </div>
                                             </td>
-                                            <td className="h-[68px] border-b border-paper-rule px-4 py-2.5 align-middle">
+                                            <td className="h-[74px] border-b border-paper-rule px-4 py-3 align-middle">
                                                 {renderPassword(item)}
                                             </td>
-                                            <td className="h-[68px] border-b border-paper-rule px-4 py-2.5 align-middle">
+                                            <td className="h-[74px] border-b border-paper-rule px-4 py-3 align-middle">
                                                 {renderIpAddress(item)}
                                             </td>
-                                            <td className="h-[68px] border-b border-paper-rule px-4 py-2.5 align-middle">
+                                            <td className="h-[74px] border-b border-paper-rule px-4 py-3 align-middle">
                                                 <p
-                                                    className={`truncate text-[13px] ${item.notes ? "text-paper-ink-soft" : "text-paper-ink-faint"}`}
+                                                    className={`truncate text-sm ${item.notes ? "text-paper-ink-soft" : "text-paper-ink-faint"}`}
                                                     title={item.notes || undefined}
                                                 >
                                                     {item.notes || "—"}
                                                 </p>
                                             </td>
-                                            <td className="h-[68px] border-b border-paper-rule px-4 py-2.5 text-right align-middle">
+                                            <td className="h-[74px] border-b border-paper-rule px-4 py-3 text-right align-middle">
                                                 {renderMenuTrigger(item)}
                                             </td>
                                         </tr>
@@ -726,19 +726,19 @@ export default function App() {
                             </table>
                         </div>
                     )}
-                    <div className="flex items-center justify-between gap-4 border-t border-paper-rule px-4 py-3">
-                        <p className="text-[11px] leading-normal text-paper-ink-soft">
+                    <div className="flex items-center justify-between gap-4 border-t border-paper-rule px-4 py-3.5">
+                        <p className="text-xs leading-normal text-paper-ink-soft">
                             {filtered.length} {filtered.length === 1 ? "credential" : "credentials"}
                         </p>
-                        <p className="hidden text-[11px] leading-normal text-paper-ink-soft sm:block">
+                        <p className="hidden text-xs leading-normal text-paper-ink-soft sm:block">
                             Encrypted in your browser · synced to your account
                         </p>
                     </div>
                 </div>
 
-                <div className="mt-4 flex items-center justify-center gap-1.5 text-paper-ink-faint">
-                    <LockKeyhole size={13} aria-hidden="true" className="shrink-0" />
-                    <p className="text-[11px]">Your data is encrypted before syncing to your account.</p>
+                <div className="mt-4 flex items-center justify-center gap-2 text-paper-ink-faint">
+                    <LockKeyhole size={15} aria-hidden="true" className="shrink-0" />
+                    <p className="text-xs">Your data is encrypted before syncing to your account.</p>
                 </div>
             </section>
 
