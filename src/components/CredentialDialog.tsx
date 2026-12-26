@@ -1,19 +1,8 @@
-import { useEffect, useState } from "react";
-import {
-    Box,
-    Button,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    IconButton,
-    InputAdornment,
-    Stack,
-    TextField,
-    Typography,
-} from "@mui/material";
+import { useEffect, useId, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { Eye, EyeOff, X } from "lucide-react";
 import type { Credential } from "../types";
+import { iconButton, inputClass, labelClass, outlineButton, primaryButton } from "../ui";
 
 type Props = {
     open: boolean;
@@ -23,6 +12,7 @@ type Props = {
 };
 
 export default function CredentialDialog({ open, initial, onClose, onSave }: Props) {
+    const id = useId();
     const [form, setForm] = useState({
         title: "",
         username: "",
@@ -31,6 +21,7 @@ export default function CredentialDialog({ open, initial, onClose, onSave }: Pro
         notes: "",
     });
     const [visible, setVisible] = useState(false);
+
     useEffect(() => {
         if (open)
             setForm(
@@ -47,108 +38,153 @@ export default function CredentialDialog({ open, initial, onClose, onSave }: Pro
         setVisible(false);
     }, [open, initial]);
 
+    useEffect(() => {
+        if (!open) return;
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape") onClose();
+        };
+        const previousOverflow = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+        document.addEventListener("keydown", onKeyDown);
+        return () => {
+            document.body.style.overflow = previousOverflow;
+            document.removeEventListener("keydown", onKeyDown);
+        };
+    }, [open, onClose]);
+
+    if (!open) return null;
+
     const update = (key: keyof typeof form, value: string) => setForm((old) => ({ ...old, [key]: value }));
-    const submit = (event: React.FormEvent) => {
+    const submit = (event: FormEvent) => {
         event.preventDefault();
         if (!form.title.trim()) return;
         onSave(form);
     };
 
-    return (
-        <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
-            <Box component="form" onSubmit={submit}>
-                <DialogTitle
-                    component="div"
-                    sx={{
-                        display: "flex",
-                        alignItems: "flex-start",
-                        justifyContent: "space-between",
-                        gap: 2,
-                        px: 3,
-                        pt: 2.5,
-                        pb: 1,
-                    }}
-                >
-                    <Box>
-                        <Typography variant="h2" component="h2">
-                            {initial ? "Edit credential" : "Add credential"}
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                            Store the login details in your encrypted vault.
-                        </Typography>
-                    </Box>
-                    <IconButton type="button" size="small" onClick={onClose} aria-label="Close">
-                        <X size={19} />
-                    </IconButton>
-                </DialogTitle>
-                <DialogContent sx={{ px: 3, pt: 1.5 }}>
-                    <Stack spacing={2}>
-                        <TextField
-                            label="Title"
-                            value={form.title}
-                            onChange={(event) => update("title", event.target.value)}
-                            placeholder="e.g. Production Server"
-                            required
-                            autoFocus
-                            slotProps={{ htmlInput: { maxLength: 100 } }}
-                        />
-                        <TextField
-                            label="Username"
-                            value={form.username}
-                            onChange={(event) => update("username", event.target.value)}
-                            placeholder="Enter username"
-                            autoComplete="off"
-                        />
-                        <TextField
-                            label="Password"
-                            type={visible ? "text" : "password"}
-                            value={form.password}
-                            onChange={(event) => update("password", event.target.value)}
-                            placeholder="Enter password"
-                            autoComplete="new-password"
-                            slotProps={{
-                                input: {
-                                    endAdornment: (
-                                        <InputAdornment position="end">
-                                            <IconButton
-                                                type="button"
-                                                size="small"
-                                                edge="end"
-                                                onClick={() => setVisible((current) => !current)}
-                                                aria-label={visible ? "Hide password" : "Show password"}
-                                            >
-                                                {visible ? <EyeOff size={17} /> : <Eye size={17} />}
-                                            </IconButton>
-                                        </InputAdornment>
-                                    ),
-                                },
-                            }}
-                        />
-                        <TextField
-                            label="IP address"
-                            value={form.ipAddress}
-                            onChange={(event) => update("ipAddress", event.target.value)}
-                            placeholder="e.g. 192.168.1.10"
-                        />
-                        <TextField
-                            label="Notes"
-                            value={form.notes}
-                            onChange={(event) => update("notes", event.target.value)}
-                            placeholder="Additional information..."
-                            multiline
-                            rows={3}
-                        />
-                    </Stack>
-                </DialogContent>
-                <DialogActions sx={{ px: 3, pt: 1, pb: 2.5, gap: 1 }}>
-                    <Button type="button" variant="outlined" onClick={onClose}>
-                        Cancel
-                    </Button>
-                    <Button type="submit" variant="contained">
-                        {initial ? "Save changes" : "Save credential"}
-                    </Button>
-                </DialogActions>
-            </Box>
-        </Dialog>
+    return createPortal(
+        <div
+            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-paper-ink/40 p-4 backdrop-blur-[3px] sm:p-5"
+            onMouseDown={(event) => {
+                if (event.target === event.currentTarget) onClose();
+            }}
+        >
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={`${id}-heading`}
+                className="max-h-[calc(100vh-40px)] w-full max-w-[520px] overflow-auto rounded-2xl border border-paper-rule bg-paper-sheet p-5 shadow-dialog sm:p-6"
+            >
+                <form onSubmit={submit}>
+                    <div className="flex items-start justify-between gap-4">
+                        <div>
+                            <h2 id={`${id}-heading`} className="text-xl leading-snug font-bold tracking-tight text-paper-ink">
+                                {initial ? "Edit credential" : "Add credential"}
+                            </h2>
+                            <p className="mt-1 text-[13px] text-paper-ink-soft">Store the login details in your encrypted vault.</p>
+                        </div>
+                        <button type="button" onClick={onClose} aria-label="Close" className={`${iconButton} -mt-1 -mr-1`}>
+                            <X size={19} aria-hidden="true" />
+                        </button>
+                    </div>
+
+                    <div className="mt-5 flex flex-col gap-4">
+                        <div>
+                            <div className="mb-1.5 flex items-center gap-1">
+                                <label htmlFor={`${id}-title`} className="block text-sm font-medium text-paper-ink">
+                                    Title
+                                </label>
+                                <span className="text-paper-danger" aria-hidden="true">*</span>
+                            </div>
+                            <input
+                                id={`${id}-title`}
+                                value={form.title}
+                                onChange={(event) => update("title", event.target.value)}
+                                placeholder="e.g. Production Server"
+                                required
+                                autoFocus
+                                maxLength={100}
+                                className={inputClass}
+                            />
+                        </div>
+
+                        <div>
+                            <label htmlFor={`${id}-username`} className={labelClass}>
+                                Username
+                            </label>
+                            <input
+                                id={`${id}-username`}
+                                value={form.username}
+                                onChange={(event) => update("username", event.target.value)}
+                                placeholder="Enter username"
+                                autoComplete="off"
+                                className={inputClass}
+                            />
+                        </div>
+
+                        <div>
+                            <label htmlFor={`${id}-password`} className={labelClass}>
+                                Password
+                            </label>
+                            <div className="relative">
+                                <input
+                                    id={`${id}-password`}
+                                    type={visible ? "text" : "password"}
+                                    value={form.password}
+                                    onChange={(event) => update("password", event.target.value)}
+                                    placeholder="Enter password"
+                                    autoComplete="new-password"
+                                    className={`${inputClass} pr-10`}
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => setVisible((current) => !current)}
+                                    aria-label={visible ? "Hide password" : "Show password"}
+                                    className="absolute top-1/2 right-1.5 inline-grid h-7 w-7 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-paper-ink-soft transition hover:bg-paper-sheet-hover hover:text-paper-ink focus-visible:ring-[3px] focus-visible:ring-paper-accent/20 focus-visible:outline-none"
+                                >
+                                    {visible ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+                                </button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label htmlFor={`${id}-ip`} className={labelClass}>
+                                IP address
+                            </label>
+                            <input
+                                id={`${id}-ip`}
+                                value={form.ipAddress}
+                                onChange={(event) => update("ipAddress", event.target.value)}
+                                placeholder="e.g. 192.168.1.10"
+                                className={inputClass}
+                            />
+                        </div>
+
+                        <div>
+                            <label htmlFor={`${id}-notes`} className={labelClass}>
+                                Notes
+                            </label>
+                            <textarea
+                                id={`${id}-notes`}
+                                value={form.notes}
+                                onChange={(event) => update("notes", event.target.value)}
+                                placeholder="Additional information..."
+                                rows={3}
+                                className={`${inputClass} min-h-[74px] resize-y`}
+                            />
+                        </div>
+                    </div>
+
+                    <div className="mt-5 flex justify-end gap-2">
+                        <button type="button" onClick={onClose} className={outlineButton}>
+                            Cancel
+                        </button>
+                        <button type="submit" className={primaryButton}>
+                            {initial ? "Save changes" : "Save credential"}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>,
+        document.body
     );
 }

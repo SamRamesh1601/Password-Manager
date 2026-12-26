@@ -11,10 +11,6 @@ export default defineConfig({
     host: "0.0.0.0",
     port: 5173,
     strictPort: true,
-    https: {
-      key: readFileSync("./certs/localhost-key.pem"),
-      cert: readFileSync("./certs/localhost.pem"),
-    },
     proxy: {
       "/api": {
         target: apiProxyTarget,

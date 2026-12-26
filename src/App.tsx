@@ -1,31 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-    Alert,
-    AppBar,
-    Box,
-    Button,
-    Chip,
-    CircularProgress,
-    IconButton,
-    InputAdornment,
-    Menu,
-    MenuItem,
-    Paper,
-    Stack,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    TextField,
-    Toolbar,
-    Tooltip,
-    Typography,
-    useMediaQuery,
-    useTheme,
-} from "@mui/material";
-import {
     ArrowRight,
     Copy,
     Eye,
@@ -36,13 +10,12 @@ import {
     LockKeyhole,
     LogOut,
     MoreHorizontal,
-    Pencil,
     Plus,
     Search,
     ShieldCheck,
-    Trash2,
     X,
 } from "lucide-react";
+import ActionMenu from "./components/ActionMenu";
 import AuthScreen, { type AuthSubmit } from "./components/AuthScreen";
 import CredentialDialog from "./components/CredentialDialog";
 import { toWebUrl } from "./services/address";
@@ -52,49 +25,31 @@ import { downloadVault, readBackup } from "./services/backup";
 import { decryptVault, encryptVault } from "./services/crypto";
 import { clearAuthenticated, markAuthenticated, readAuthenticatedPassword } from "./services/session";
 import { clearLegacyVault, readLegacyVault } from "./services/storage";
-import { paperTokens } from "./theme";
 import type { AuthUser, Credential, EncryptedVault } from "./types";
+import { ghostButton, iconButton, iconButtonSmall, infoAlert, outlineButton, primaryButton } from "./ui";
 
 type Phase = "loading" | "signedOut" | "unlocked";
 
-const serviceIconSx = {
-    width: 34,
-    height: 34,
-    flexShrink: 0,
-    display: "grid",
-    placeItems: "center",
-    borderRadius: 2,
-    border: `1px solid ${paperTokens.rule}`,
-    bgcolor: paperTokens.sheetMuted,
-    color: "text.secondary",
-} as const;
+function useMediaQuery(query: string) {
+    const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
 
-const maskedTextSx = {
-    flex: "0 1 auto",
-    minWidth: 0,
-    maxWidth: 124,
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-    fontSize: "0.75rem",
-    letterSpacing: "0.04em",
-    color: "text.secondary",
-} as const;
+    useEffect(() => {
+        const media = window.matchMedia(query);
+        const onChange = () => setMatches(media.matches);
+        onChange();
+        media.addEventListener("change", onChange);
+        return () => media.removeEventListener("change", onChange);
+    }, [query]);
 
-const fieldLabelSx = {
-    display: "block",
-    mb: 0.5,
-    color: "text.disabled",
-    fontSize: "0.625rem",
-    fontWeight: 700,
-    letterSpacing: "0.05em",
-    textTransform: "uppercase",
-} as const;
+    return matches;
+}
+
+const serviceIconClass =
+    "grid h-[34px] w-[34px] shrink-0 place-items-center rounded-lg border border-paper-rule bg-paper-sheet-muted text-paper-ink-soft";
+const fieldLabelClass = "mb-1 block text-[10px] font-bold tracking-[0.05em] text-paper-ink-faint uppercase";
 
 export default function App() {
-    const theme = useTheme();
-    const isCompact = useMediaQuery(theme.breakpoints.down("md"));
+    const isCompact = useMediaQuery("(max-width: 899.95px)");
     const [phase, setPhase] = useState<Phase>("loading");
     const [user, setUser] = useState<AuthUser | null>(null);
     const [authMode, setAuthMode] = useState<"signin" | "register">("signin");
@@ -445,39 +400,23 @@ export default function App() {
         setAuthNotice("");
     }
 
-    if (phase !== "unlocked") {
-        if (phase === "loading") {
-            return (
-                <Box
-                    component="main"
-                    sx={{
-                        minHeight: "100vh",
-                        display: "grid",
-                        placeItems: "center",
-                        bgcolor: "background.default",
-                        color: "text.secondary",
-                    }}
-                >
-                    <Stack spacing={1.5} sx={{ alignItems: "center" }}>
-                        <CircularProgress size={26} thickness={4} aria-hidden="true" />
-                        <Typography variant="body2">Loading vault…</Typography>
-                    </Stack>
-                </Box>
-            );
-        }
-
+    if (phase === "loading") {
         return (
-            <Box
-                component="main"
-                sx={{
-                    minHeight: "100vh",
-                    display: "grid",
-                    placeItems: "center",
-                    p: { xs: 2, sm: 3 },
-                    bgcolor: "background.default",
-                    backgroundImage: "radial-gradient(circle at 50% 0%, rgba(63, 91, 139, 0.07), transparent 55%)",
-                }}
-            >
+            <main className="grid min-h-screen place-items-center bg-paper-canvas text-paper-ink-soft">
+                <div className="flex flex-col items-center gap-3">
+                    <div
+                        className="h-6 w-6 animate-spin rounded-full border-2 border-paper-rule border-t-paper-accent"
+                        aria-hidden="true"
+                    />
+                    <p className="text-[13px]">Loading vault…</p>
+                </div>
+            </main>
+        );
+    }
+
+    if (phase !== "unlocked") {
+        return (
+            <main className="grid min-h-screen place-items-center bg-paper-canvas bg-[radial-gradient(circle_at_50%_0%,rgba(63,91,139,0.07),transparent_55%)] p-4 sm:p-6">
                 <AuthScreen
                     mode={authMode}
                     busy={authBusy}
@@ -486,410 +425,322 @@ export default function App() {
                     onSubmit={handleAuthSubmit}
                     onModeChange={changeAuthMode}
                 />
-            </Box>
+            </main>
         );
     }
 
     const renderMenuTrigger = (item: Credential) => (
-        <IconButton
+        <button
             type="button"
-            size="small"
             data-action-menu-trigger
             aria-label={`Actions for ${item.title}`}
             aria-haspopup="menu"
             aria-expanded={menuAnchor?.id === item.id}
             onClick={(event) => toggleMenu(item.id, event.currentTarget)}
+            className={iconButton}
         >
-            <MoreHorizontal size={19} />
-        </IconButton>
+            <MoreHorizontal size={19} aria-hidden="true" />
+        </button>
     );
 
     const renderPassword = (item: Credential) => {
         const visible = visibleIds.has(item.id);
         return (
-            <Stack direction="row" spacing={0.25} sx={{ minWidth: 0, alignItems: "center" }}>
-                <Box component="span" sx={maskedTextSx}>
+            <div className="flex min-w-0 items-center gap-0.5">
+                <span className="min-w-0 max-w-[124px] truncate font-mono text-xs tracking-[0.04em] text-paper-ink-soft">
                     {visible ? item.password : "••••••••••••"}
-                </Box>
-                <Tooltip title={visible ? "Hide password" : "Show password"}>
-                    <IconButton
-                        type="button"
-                        size="small"
-                        aria-label={visible ? "Hide password" : "Show password"}
-                        onClick={() => toggleVisible(item.id)}
-                    >
-                        {visible ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </IconButton>
-                </Tooltip>
-                <Tooltip title="Copy password">
-                    <IconButton type="button" size="small" aria-label="Copy password" onClick={() => copyText(item.password, "Password")}>
-                        <Copy size={15} />
-                    </IconButton>
-                </Tooltip>
-            </Stack>
+                </span>
+                <button
+                    type="button"
+                    aria-label={visible ? "Hide password" : "Show password"}
+                    title={visible ? "Hide password" : "Show password"}
+                    onClick={() => toggleVisible(item.id)}
+                    className={iconButtonSmall}
+                >
+                    {visible ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+                </button>
+                <button
+                    type="button"
+                    aria-label="Copy password"
+                    title="Copy password"
+                    onClick={() => copyText(item.password, "Password")}
+                    className={iconButtonSmall}
+                >
+                    <Copy size={15} aria-hidden="true" />
+                </button>
+            </div>
         );
     };
 
     const renderIpAddress = (item: Credential) =>
         item.ipAddress ? (
-            <Stack direction="row" spacing={0.25} sx={{ minWidth: 0, alignItems: "center" }}>
-                <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    title={item.ipAddress}
-                    sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                >
+            <div className="flex min-w-0 items-center gap-0.5">
+                <p className="min-w-0 truncate text-[13px] text-paper-ink-soft" title={item.ipAddress}>
                     {item.ipAddress}
-                </Typography>
-                <Tooltip title={`Open ${item.ipAddress} in a new window`}>
-                    <IconButton
-                        type="button"
-                        size="small"
-                        aria-label={`Open ${item.ipAddress} in a new window`}
-                        onClick={() => openIpAddress(item.ipAddress)}
-                        sx={{
-                            flexShrink: 0,
-                            width: 28,
-                            height: 28,
-                            color: "primary.main",
-                            "&:hover": { bgcolor: "primary.light", color: "primary.dark" },
-                        }}
-                    >
-                        <ArrowRight size={15} />
-                    </IconButton>
-                </Tooltip>
-            </Stack>
+                </p>
+                <button
+                    type="button"
+                    aria-label={`Open ${item.ipAddress} in a new window`}
+                    title={`Open ${item.ipAddress} in a new window`}
+                    onClick={() => openIpAddress(item.ipAddress)}
+                    className="inline-grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg text-paper-accent transition hover:bg-paper-accent-soft hover:text-paper-accent-dark focus-visible:ring-[3px] focus-visible:ring-paper-accent/20 focus-visible:outline-none"
+                >
+                    <ArrowRight size={15} aria-hidden="true" />
+                </button>
+            </div>
         ) : (
-            <Typography variant="body2" color="text.disabled">
-                —
-            </Typography>
+            <p className="text-[13px] text-paper-ink-faint">—</p>
         );
 
     return (
-        <Box sx={{ minHeight: "100vh", bgcolor: "background.default", display: "flex", flexDirection: "column" }}>
-            <AppBar position="sticky">
-                <Toolbar
-                    disableGutters
-                    sx={{
-                        width: "100%",
-                        maxWidth: 1160,
-                        mx: "auto",
-                        px: { xs: 2, sm: 3.5 },
-                        minHeight: { xs: "60px !important", sm: "68px !important" },
-                        gap: 1.5,
-                        justifyContent: "space-between",
-                    }}
-                >
-                    <Stack direction="row" spacing={1.25} sx={{ minWidth: 0, alignItems: "center" }}>
-                        <Box
-                            sx={{
-                                width: 36,
-                                height: 36,
-                                borderRadius: 2.5,
-                                flexShrink: 0,
-                                display: "grid",
-                                placeItems: "center",
-                                bgcolor: "primary.light",
-                                color: "primary.main",
-                            }}
-                        >
-                            <ShieldCheck size={21} />
-                        </Box>
-                        <Typography
-                            component="span"
-                            sx={{ fontWeight: 700, letterSpacing: "0.22em", textTransform: "uppercase", fontSize: 16 }}
-                        >
-                            Vault
-                        </Typography>
-                    </Stack>
-                    <Stack direction="row" spacing={{ xs: 0.5, sm: 1.25 }} sx={{ minWidth: 0, alignItems: "center" }}>
-                        <Chip
-                            size="small"
-                            label="Vault unlocked"
-                            icon={<Box component="span" sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: "success.main" }} />}
-                            sx={{
-                                display: { xs: "none", md: "inline-flex" },
-                                bgcolor: paperTokens.sheetMuted,
-                                border: `1px solid ${paperTokens.rule}`,
-                                color: "text.secondary",
-                                "& .MuiChip-icon": { ml: 1.25 },
-                            }}
-                        />
-                        <Typography
-                            variant="body2"
-                            color="text.secondary"
-                            title={user?.email}
-                            sx={{
-                                display: { xs: "none", sm: "block" },
-                                maxWidth: 180,
-                                overflow: "hidden",
-                                textOverflow: "ellipsis",
-                                whiteSpace: "nowrap",
-                                fontWeight: 500,
-                            }}
-                        >
+        <div className="flex min-h-screen flex-col bg-paper-canvas">
+            <header className="sticky top-0 z-30 border-b border-paper-rule bg-paper-sheet/95 backdrop-blur">
+                <div className="mx-auto flex h-[60px] w-full max-w-[1160px] items-center justify-between gap-3 px-4 sm:h-[68px] sm:px-7">
+                    <div className="flex min-w-0 items-center gap-3">
+                        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-paper-accent-soft text-paper-accent">
+                            <ShieldCheck size={21} aria-hidden="true" />
+                        </div>
+                        <span className="text-base font-bold tracking-[0.22em] text-paper-ink uppercase">Vault</span>
+                    </div>
+                    <div className="flex min-w-0 items-center gap-1 sm:gap-3">
+                        <span className="hidden items-center gap-2 rounded-lg border border-paper-rule bg-paper-sheet-muted px-2.5 py-1 text-xs font-medium text-paper-ink-soft min-[900px]:inline-flex">
+                            <span className="h-[7px] w-[7px] rounded-full bg-paper-positive" aria-hidden="true" />
+                            Vault unlocked
+                        </span>
+                        <span className="hidden max-w-[180px] truncate text-[13px] font-medium text-paper-ink-soft sm:block" title={user?.email}>
                             {user?.email}
-                        </Typography>
-                        <Button color="inherit" size="small" startIcon={<LogOut size={15} />} onClick={logout} sx={{ whiteSpace: "nowrap" }}>
+                        </span>
+                        <button type="button" onClick={logout} className={ghostButton}>
+                            <LogOut size={15} aria-hidden="true" />
                             Log out
-                        </Button>
-                    </Stack>
-                </Toolbar>
-            </AppBar>
+                        </button>
+                    </div>
+                </div>
+            </header>
 
-            <Box component="section" sx={{ width: "100%", maxWidth: 1160, mx: "auto", px: { xs: 2, sm: 3.5 }, pt: { xs: 3.5, sm: 5 }, pb: 4, flex: 1 }}>
-                <Stack
-                    direction="row"
-                    spacing={2}
-                    sx={{
-                        mb: { xs: 2.5, sm: 3.5 },
-                        justifyContent: "space-between",
-                        alignItems: { xs: "flex-start", sm: "center" },
-                    }}
-                >
-                    <Box sx={{ minWidth: 0 }}>
-                        <Typography variant="h1" sx={{ mb: 0.5 }}>
-                            Credentials
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary">
-                            Manage your saved login details in one private place.
-                        </Typography>
-                    </Box>
-                    <Button variant="contained" startIcon={<Plus size={17} />} onClick={openAddDialog} sx={{ flexShrink: 0 }}>
+            <section className="mx-auto w-full max-w-[1160px] flex-1 px-4 pt-7 pb-8 sm:px-7 sm:pt-10">
+                <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:mb-8 sm:flex-row sm:items-center">
+                    <div className="min-w-0">
+                        <h1 className="mb-1.5 text-[1.5rem] leading-tight font-bold tracking-tight text-paper-ink sm:text-[1.75rem]">Credentials</h1>
+                        <p className="text-[13px] text-paper-ink-soft">Manage your saved login details in one private place.</p>
+                    </div>
+                    <button type="button" onClick={openAddDialog} className={`${primaryButton} shrink-0`}>
+                        <Plus size={17} aria-hidden="true" />
                         Add credential
-                    </Button>
-                </Stack>
+                    </button>
+                </div>
 
-                <Stack
-                    direction={{ xs: "column", sm: "row" }}
-                    spacing={1.25}
-                    sx={{ mb: 2, alignItems: { xs: "stretch", sm: "center" } }}
-                >
-                    <TextField
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                        placeholder="Search title, username, IP address…"
-                        sx={{ flex: 1, maxWidth: { sm: 520 } }}
-                        slotProps={{
-                            htmlInput: { "aria-label": "Search credentials" },
-                            input: {
-                                startAdornment: (
-                                    <InputAdornment position="start">
-                                        <Search size={17} />
-                                    </InputAdornment>
-                                ),
-                                endAdornment: query ? (
-                                    <InputAdornment position="end">
-                                        <IconButton type="button" size="small" edge="end" aria-label="Clear search" onClick={() => setQuery("")}>
-                                            <X size={15} />
-                                        </IconButton>
-                                    </InputAdornment>
-                                ) : undefined,
-                            },
-                        }}
-                    />
-                    <Stack direction="row" spacing={1} sx={{ justifyContent: { xs: "flex-end", sm: "flex-start" } }}>
-                        <Button
-                            variant="outlined"
-                            color="inherit"
-                            startIcon={<FileUp size={16} />}
-                            onClick={() => fileInput.current?.click()}
-                        >
+                <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <div className="relative min-w-0 flex-1 sm:max-w-[520px]">
+                        <Search
+                            size={17}
+                            aria-hidden="true"
+                            className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-paper-ink-faint"
+                        />
+                        <input
+                            type="text"
+                            value={query}
+                            onChange={(event) => setQuery(event.target.value)}
+                            placeholder="Search title, username, IP address…"
+                            aria-label="Search credentials"
+                            className="h-11 w-full rounded-[10px] border border-paper-rule-strong bg-paper-sheet py-2 pr-9 pl-9 text-sm text-paper-ink placeholder:text-paper-ink-faint outline-none transition focus:border-paper-accent focus:ring-[3px] focus:ring-paper-accent/15"
+                        />
+                        {query && (
+                            <button
+                                type="button"
+                                aria-label="Clear search"
+                                onClick={() => setQuery("")}
+                                className="absolute top-1/2 right-2 inline-grid h-7 w-7 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-paper-ink-soft transition hover:bg-paper-sheet-hover hover:text-paper-ink focus-visible:ring-[3px] focus-visible:ring-paper-accent/20 focus-visible:outline-none"
+                            >
+                                <X size={15} aria-hidden="true" />
+                            </button>
+                        )}
+                    </div>
+                    <div className="flex justify-end gap-2 sm:justify-start">
+                        <button type="button" onClick={() => fileInput.current?.click()} className={outlineButton}>
+                            <FileUp size={16} aria-hidden="true" />
                             Import
-                        </Button>
-                        <Button variant="outlined" color="inherit" startIcon={<FileDown size={16} />} onClick={exportVault}>
+                        </button>
+                        <button type="button" onClick={exportVault} className={outlineButton}>
+                            <FileDown size={16} aria-hidden="true" />
                             Export
-                        </Button>
+                        </button>
                         <input
                             ref={fileInput}
                             type="file"
                             accept="application/json,.json"
-                            hidden
+                            className="hidden"
                             onChange={(event) => importVault(event.target.files?.[0])}
                         />
-                    </Stack>
-                </Stack>
+                    </div>
+                </div>
 
                 {message && (
-                    <Alert severity="info" role="status" onClose={() => setMessage("")} closeText="Dismiss" sx={{ mb: 2 }}>
-                        {message}
-                    </Alert>
+                    <div role="status" className={`${infoAlert} mb-4`}>
+                        <span>{message}</span>
+                        <button
+                            type="button"
+                            aria-label="Dismiss"
+                            onClick={() => setMessage("")}
+                            className="-my-0.5 inline-grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-md opacity-70 transition hover:bg-paper-accent/10 hover:opacity-100 focus-visible:ring-[3px] focus-visible:ring-paper-accent/20 focus-visible:outline-none"
+                        >
+                            <X size={14} aria-hidden="true" />
+                        </button>
+                    </div>
                 )}
 
-                <Paper variant="outlined" sx={{ overflow: "hidden", borderRadius: 3, borderColor: paperTokens.rule }}>
+                <div className="overflow-hidden rounded-xl border border-paper-rule bg-paper-sheet shadow-card">
                     {filtered.length === 0 ? (
-                        <Stack spacing={1} sx={{ py: 7, px: 2, color: "text.disabled", textAlign: "center", alignItems: "center", justifyContent: "center" }}>
-                            <KeyRound size={26} />
-                            <Typography variant="subtitle2" color="text.primary" sx={{ fontWeight: 600 }}>
+                        <div className="flex flex-col items-center justify-center gap-2 px-4 py-14 text-center text-paper-ink-faint">
+                            <KeyRound size={26} aria-hidden="true" />
+                            <p className="text-[13px] font-semibold text-paper-ink">
                                 {credentials.length ? "No matching credentials" : "Your vault is empty"}
-                            </Typography>
-                            <Typography variant="body2" color="text.secondary">
+                            </p>
+                            <p className="text-[13px] text-paper-ink-soft">
                                 {credentials.length ? "Try another search term." : "Add your first credential to get started."}
-                            </Typography>
+                            </p>
                             {!credentials.length && (
-                                <Button variant="contained" size="small" startIcon={<Plus size={16} />} onClick={openAddDialog} sx={{ mt: 1 }}>
+                                <button type="button" onClick={openAddDialog} className={`${primaryButton} mt-1`}>
+                                    <Plus size={16} aria-hidden="true" />
                                     Add credential
-                                </Button>
+                                </button>
                             )}
-                        </Stack>
+                        </div>
                     ) : isCompact ? (
-                        <Stack spacing={1.5} sx={{ p: 1.5 }}>
+                        <div className="flex flex-col gap-3 p-3">
                             {filtered.map((item) => (
-                                <Paper
-                                    key={item.id}
-                                    variant="outlined"
-                                    sx={{ p: 2, borderRadius: 2.5, borderColor: paperTokens.rule, bgcolor: paperTokens.sheet }}
-                                >
-                                    <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start", justifyContent: "space-between" }}>
-                                        <Stack direction="row" spacing={1.25} sx={{ minWidth: 0, flex: 1, alignItems: "center" }}>
-                                            <Box sx={serviceIconSx}>
-                                                <KeyRound size={16} />
-                                            </Box>
-                                            <Box sx={{ minWidth: 0 }}>
-                                                <Typography variant="body2" sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>
-                                                    {item.title}
-                                                </Typography>
-                                                <Typography variant="caption" color="text.secondary" sx={{ display: "block", overflowWrap: "anywhere" }}>
+                                <article key={item.id} className="rounded-xl border border-paper-rule bg-paper-sheet p-4">
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                                            <div className={serviceIconClass}>
+                                                <KeyRound size={16} aria-hidden="true" />
+                                            </div>
+                                            <div className="min-w-0">
+                                                <p className="text-[13px] font-semibold break-words text-paper-ink">{item.title}</p>
+                                                <p className="text-[11px] leading-normal break-words text-paper-ink-soft">
                                                     {item.username || "No username"}
-                                                </Typography>
-                                            </Box>
-                                        </Stack>
+                                                </p>
+                                            </div>
+                                        </div>
                                         {renderMenuTrigger(item)}
-                                    </Stack>
-                                    <Stack spacing={1.25} sx={{ mt: 1.75 }}>
-                                        <Box>
-                                            <Box component="span" sx={fieldLabelSx}>
-                                                Password
-                                            </Box>
+                                    </div>
+                                    <div className="mt-4 flex flex-col gap-3">
+                                        <div>
+                                            <span className={fieldLabelClass}>Password</span>
                                             {renderPassword(item)}
-                                        </Box>
+                                        </div>
                                         {item.ipAddress && (
-                                            <Box>
-                                                <Box component="span" sx={fieldLabelSx}>
-                                                    IP address
-                                                </Box>
+                                            <div>
+                                                <span className={fieldLabelClass}>IP address</span>
                                                 {renderIpAddress(item)}
-                                            </Box>
+                                            </div>
                                         )}
                                         {item.notes && (
-                                            <Box>
-                                                <Box component="span" sx={fieldLabelSx}>
-                                                    Notes
-                                                </Box>
-                                                <Typography
-                                                    variant="body2"
-                                                    color="text.secondary"
-                                                    sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
-                                                >
-                                                    {item.notes}
-                                                </Typography>
-                                            </Box>
+                                            <div>
+                                                <span className={fieldLabelClass}>Notes</span>
+                                                <p className="text-[13px] break-words whitespace-pre-wrap text-paper-ink-soft">{item.notes}</p>
+                                            </div>
                                         )}
-                                    </Stack>
-                                </Paper>
+                                    </div>
+                                </article>
                             ))}
-                        </Stack>
+                        </div>
                     ) : (
-                        <TableContainer>
-                            <Table sx={{ tableLayout: "fixed" }}>
-                                <TableHead>
-                                    <TableRow>
-                                        <TableCell sx={{ width: "25%" }}>Title / Username</TableCell>
-                                        <TableCell sx={{ width: 216 }}>Password</TableCell>
-                                        <TableCell sx={{ width: 176 }}>IP address</TableCell>
-                                        <TableCell>Notes</TableCell>
-                                        <TableCell align="right" sx={{ width: 60, pr: 2 }}>
-                                            <Box component="span" className="sr-only">
-                                                Actions
-                                            </Box>
-                                        </TableCell>
-                                    </TableRow>
-                                </TableHead>
-                                <TableBody>
+                        <div className="overflow-x-auto">
+                            <table className="w-full table-fixed border-collapse text-left">
+                                <thead>
+                                    <tr className="border-b border-paper-rule bg-paper-sheet-muted">
+                                        <th
+                                            scope="col"
+                                            className="h-11 w-[25%] px-4 text-[11px] font-bold tracking-[0.05em] whitespace-nowrap text-paper-ink-soft uppercase"
+                                        >
+                                            Title / Username
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            className="h-11 w-[216px] px-4 text-[11px] font-bold tracking-[0.05em] whitespace-nowrap text-paper-ink-soft uppercase"
+                                        >
+                                            Password
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            className="h-11 w-[176px] px-4 text-[11px] font-bold tracking-[0.05em] whitespace-nowrap text-paper-ink-soft uppercase"
+                                        >
+                                            IP address
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            className="h-11 px-4 text-[11px] font-bold tracking-[0.05em] whitespace-nowrap text-paper-ink-soft uppercase"
+                                        >
+                                            Notes
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            className="h-11 w-[60px] px-4 text-right text-[11px] font-bold tracking-[0.05em] whitespace-nowrap text-paper-ink-soft uppercase"
+                                        >
+                                            <span className="sr-only">Actions</span>
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
                                     {filtered.map((item) => (
-                                        <TableRow key={item.id} hover>
-                                            <TableCell>
-                                                <Stack direction="row" spacing={1.25} sx={{ minWidth: 0, alignItems: "center" }}>
-                                                    <Box sx={serviceIconSx}>
-                                                        <KeyRound size={16} />
-                                                    </Box>
-                                                    <Box sx={{ minWidth: 0 }}>
-                                                        <Typography
-                                                            variant="body2"
-                                                            title={item.title}
-                                                            sx={{
-                                                                fontWeight: 600,
-                                                                overflow: "hidden",
-                                                                textOverflow: "ellipsis",
-                                                                whiteSpace: "nowrap",
-                                                            }}
-                                                        >
+                                        <tr
+                                            key={item.id}
+                                            className="transition-colors hover:bg-paper-sheet-muted/70 [&:last-child>td]:border-b-0"
+                                        >
+                                            <td className="h-[68px] border-b border-paper-rule px-4 py-2.5 align-middle">
+                                                <div className="flex min-w-0 items-center gap-3">
+                                                    <div className={serviceIconClass}>
+                                                        <KeyRound size={16} aria-hidden="true" />
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <p className="truncate text-[13px] font-semibold text-paper-ink" title={item.title}>
                                                             {item.title}
-                                                        </Typography>
-                                                        <Typography
-                                                            variant="caption"
-                                                            color="text.secondary"
-                                                            title={item.username}
-                                                            sx={{
-                                                                display: "block",
-                                                                overflow: "hidden",
-                                                                textOverflow: "ellipsis",
-                                                                whiteSpace: "nowrap",
-                                                            }}
-                                                        >
+                                                        </p>
+                                                        <p className="truncate text-xs text-paper-ink-soft" title={item.username}>
                                                             {item.username || "No username"}
-                                                        </Typography>
-                                                    </Box>
-                                                </Stack>
-                                            </TableCell>
-                                            <TableCell>{renderPassword(item)}</TableCell>
-                                            <TableCell>{renderIpAddress(item)}</TableCell>
-                                            <TableCell>
-                                                <Typography
-                                                    variant="body2"
-                                                    color={item.notes ? "text.secondary" : "text.disabled"}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="h-[68px] border-b border-paper-rule px-4 py-2.5 align-middle">
+                                                {renderPassword(item)}
+                                            </td>
+                                            <td className="h-[68px] border-b border-paper-rule px-4 py-2.5 align-middle">
+                                                {renderIpAddress(item)}
+                                            </td>
+                                            <td className="h-[68px] border-b border-paper-rule px-4 py-2.5 align-middle">
+                                                <p
+                                                    className={`truncate text-[13px] ${item.notes ? "text-paper-ink-soft" : "text-paper-ink-faint"}`}
                                                     title={item.notes || undefined}
-                                                    sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
                                                 >
                                                     {item.notes || "—"}
-                                                </Typography>
-                                            </TableCell>
-                                            <TableCell align="right" sx={{ pr: 2 }}>
+                                                </p>
+                                            </td>
+                                            <td className="h-[68px] border-b border-paper-rule px-4 py-2.5 text-right align-middle">
                                                 {renderMenuTrigger(item)}
-                                            </TableCell>
-                                        </TableRow>
+                                            </td>
+                                        </tr>
                                     ))}
-                                </TableBody>
-                            </Table>
-                        </TableContainer>
+                                </tbody>
+                            </table>
+                        </div>
                     )}
-                    <Stack
-                        direction="row"
-                        spacing={2}
-                        sx={{
-                            px: 2,
-                            py: 1.5,
-                            borderTop: `1px solid ${paperTokens.rule}`,
-                            justifyContent: "space-between",
-                            alignItems: "center",
-                        }}
-                    >
-                        <Typography variant="caption" color="text.secondary">
+                    <div className="flex items-center justify-between gap-4 border-t border-paper-rule px-4 py-3">
+                        <p className="text-[11px] leading-normal text-paper-ink-soft">
                             {filtered.length} {filtered.length === 1 ? "credential" : "credentials"}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ display: { xs: "none", sm: "block" } }}>
+                        </p>
+                        <p className="hidden text-[11px] leading-normal text-paper-ink-soft sm:block">
                             Encrypted in your browser · synced to your account
-                        </Typography>
-                    </Stack>
-                </Paper>
+                        </p>
+                    </div>
+                </div>
 
-                <Stack direction="row" spacing={0.75} sx={{ mt: 2, color: "text.disabled", alignItems: "center", justifyContent: "center" }}>
-                    <LockKeyhole size={13} />
-                    <Typography variant="caption" color="text.disabled">
-                        Your data is encrypted before syncing to your account.
-                    </Typography>
-                </Stack>
-            </Box>
+                <div className="mt-4 flex items-center justify-center gap-1.5 text-paper-ink-faint">
+                    <LockKeyhole size={13} aria-hidden="true" className="shrink-0" />
+                    <p className="text-[11px]">Your data is encrypted before syncing to your account.</p>
+                </div>
+            </section>
 
             <CredentialDialog
                 open={dialogOpen}
@@ -902,44 +753,24 @@ export default function App() {
             />
 
             {menuCredential && menuAnchor && (
-                <Menu
+                <ActionMenu
                     anchorEl={menuAnchor.el}
-                    open
+                    title={menuCredential.title}
                     onClose={closeMenu}
-                    anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-                    transformOrigin={{ vertical: "top", horizontal: "right" }}
-                    slotProps={{
-                        paper: { sx: { minWidth: 180, mt: 0.75 } },
-                        list: { "aria-label": `Actions for ${menuCredential.title}` },
+                    onEdit={() => {
+                        const credential = menuCredential;
+                        closeMenu();
+                        setEditing(credential);
+                        setDialogOpen(true);
                     }}
-                >
-                    <MenuItem
-                        onClick={() => {
-                            const credential = menuCredential;
-                            closeMenu();
-                            setEditing(credential);
-                            setDialogOpen(true);
-                        }}
-                    >
-                        <Pencil size={15} />
-                        <Box component="span">Edit</Box>
-                    </MenuItem>
-                    <MenuItem
-                        onClick={() => {
-                            const credential = menuCredential;
-                            closeMenu();
-                            copyText(credential.username, "Username");
-                        }}
-                    >
-                        <Copy size={15} />
-                        <Box component="span">Copy username</Box>
-                    </MenuItem>
-                    <MenuItem onClick={() => removeCredential(menuCredential.id)} sx={{ color: "error.main", "&:hover": { bgcolor: "#fbeeec" } }}>
-                        <Trash2 size={15} />
-                        <Box component="span">Delete</Box>
-                    </MenuItem>
-                </Menu>
+                    onCopyUsername={() => {
+                        const credential = menuCredential;
+                        closeMenu();
+                        copyText(credential.username, "Username");
+                    }}
+                    onDelete={() => removeCredential(menuCredential.id)}
+                />
             )}
-        </Box>
+        </div>
     );
 }

@@ -8,7 +8,7 @@ A password vault with a **Fastify + MySQL** backend. Accounts are authenticated 
 - Per-user encrypted vault stored in MySQL via a Fastify REST API
 - HttpOnly session cookies, scrypt-hashed login verifiers, rate-limited auth endpoints
 - Credential table: add, edit, delete, search, reveal/copy passwords, notes
-- Material UI interface with a warm "Paper" color-token theme, responsive credential cards on small screens, and a floating row action menu
+- Tailwind CSS interface built around a warm "Paper" design-token theme, responsive credential cards on small screens, and a floating row action menu
 - One-click opening of a credential's IP address/host in a new browser tab
 - Encrypted JSON import/export
 - Automatic migration of a pre-account local (IndexedDB) vault when creating an account with the same master password
@@ -85,7 +85,7 @@ Requirements: Node.js 22+, npm, and a MySQL 8 server (for example the `dev-mysql
    npm run dev
    ```
 
-   Open <https://localhost:5173>. Vite proxies `/api` to `http://127.0.0.1:3000` (override with `VITE_API_PROXY_TARGET`).
+   Open <http://localhost:5173>. Vite proxies `/api` to `http://127.0.0.1:3000` (override with `VITE_API_PROXY_TARGET`).
 
 5. Run the API integration tests (uses a separate `password_manager_test` database on the same MySQL server):
 
@@ -137,9 +137,12 @@ Deleting a user cascades to their sessions and vault.
 ## Project structure
 
 ```
-src/                      React frontend (Material UI with a warm "Paper" color-token theme)
-  theme.ts                    MUI theme + Paper color tokens
+src/                      React frontend (Tailwind CSS v4 with a warm "Paper" design-token theme)
+  style.css                   Tailwind import + Paper @theme tokens and base styles
+  ui.ts                       Shared Tailwind recipes for buttons, inputs, and alerts
   components/AuthScreen.tsx   Sign in / create account screens
+  components/ActionMenu.tsx   Portal-rendered floating row action menu
+  components/CredentialDialog.tsx  Add/edit credential dialog
   services/session.ts         sessionStorage auth flag for tab-scoped auto-restore
   services/api.ts             Fetch wrapper for /api
   services/authCrypto.ts      authKey derivation and input validation
