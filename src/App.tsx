@@ -1,5 +1,32 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+    Alert,
+    AppBar,
+    Box,
+    Button,
+    Chip,
+    CircularProgress,
+    IconButton,
+    InputAdornment,
+    Menu,
+    MenuItem,
+    Paper,
+    Stack,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TableRow,
+    TextField,
+    Toolbar,
+    Tooltip,
+    Typography,
+    useMediaQuery,
+    useTheme,
+} from "@mui/material";
+import {
+    ArrowRight,
     Copy,
     Eye,
     EyeOff,
@@ -7,6 +34,7 @@ import {
     FileUp,
     KeyRound,
     LockKeyhole,
+    LogOut,
     MoreHorizontal,
     Pencil,
     Plus,
@@ -15,69 +43,95 @@ import {
     Trash2,
     X,
 } from "lucide-react";
+import AuthScreen, { type AuthMode, type AuthSubmit } from "./components/AuthScreen";
 import CredentialDialog from "./components/CredentialDialog";
-import { decryptVault, encryptVault } from "./services/crypto";
+import { toWebUrl } from "./services/address";
+import { ApiError, api, isUnauthorized } from "./services/api";
+import { MASTER_PASSWORD_MIN_LENGTH, deriveAuthKey, isValidEmail, normalizeEmail } from "./services/authCrypto";
 import { downloadVault, readBackup } from "./services/backup";
-import { readVault, writeVault } from "./services/storage";
-import type { Credential, EncryptedVault } from "./types";
-import Store from "./services/store";
+import { decryptVault, encryptVault } from "./services/crypto";
+import { clearLegacyVault, readLegacyVault } from "./services/storage";
+import { paperTokens } from "./theme";
+import type { AuthUser, Credential, EncryptedVault } from "./types";
 
-const sessionStore = new Store();
+type Phase = "loading" | "signedOut" | "locked" | "unlocked";
+
+const serviceIconSx = {
+    width: 34,
+    height: 34,
+    flexShrink: 0,
+    display: "grid",
+    placeItems: "center",
+    borderRadius: 2,
+    border: `1px solid ${paperTokens.rule}`,
+    bgcolor: paperTokens.sheetMuted,
+    color: "text.secondary",
+} as const;
+
+const maskedTextSx = {
+    flex: "0 1 auto",
+    minWidth: 0,
+    maxWidth: 124,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+    fontSize: "0.75rem",
+    letterSpacing: "0.04em",
+    color: "text.secondary",
+} as const;
+
+const fieldLabelSx = {
+    display: "block",
+    mb: 0.5,
+    color: "text.disabled",
+    fontSize: "0.625rem",
+    fontWeight: 700,
+    letterSpacing: "0.05em",
+    textTransform: "uppercase",
+} as const;
 
 export default function App() {
-    const [vaultExists, setVaultExists] = useState<boolean | null>(null);
-    const [unlocked, setUnlocked] = useState(false);
+    const theme = useTheme();
+    const isCompact = useMediaQuery(theme.breakpoints.down("md"));
+    const [phase, setPhase] = useState<Phase>("loading");
+    const [user, setUser] = useState<AuthUser | null>(null);
+    const [authMode, setAuthMode] = useState<"signin" | "register">("signin");
+    const [authBusy, setAuthBusy] = useState(false);
+    const [authError, setAuthError] = useState("");
+    const [authNotice, setAuthNotice] = useState("");
     const [masterPassword, setMasterPassword] = useState("");
-    const [confirmPassword, setConfirmPassword] = useState("");
     const [credentials, setCredentials] = useState<Credential[]>([]);
     const [query, setQuery] = useState("");
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editing, setEditing] = useState<Credential | null>(null);
     const [visibleIds, setVisibleIds] = useState<Set<string>>(new Set());
-    const [menuId, setMenuId] = useState<string | null>(null);
+    const [menuAnchor, setMenuAnchor] = useState<{ id: string; el: HTMLElement } | null>(null);
     const [message, setMessage] = useState("");
-    const [busy, setBusy] = useState(false);
-    const [mode, setMode] = useState<"create" | "unlock">("unlock");
-    const [encryptedVault, setEncryptedVault] = useState<EncryptedVault | null>(null);
     const fileInput = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
-        const initializeVault = async () => {
+        let cancelled = false;
+
+        const restoreSession = async () => {
             try {
-                const storedVault = await readVault();
-
-                setEncryptedVault(storedVault);
-                setVaultExists(!!storedVault);
-
-                if (!storedVault) {
-                    setMode("create");
-                    return;
+                const { user: currentUser } = await api.me();
+                if (cancelled) return;
+                setUser(currentUser);
+                setPhase("locked");
+            } catch (error) {
+                if (cancelled) return;
+                if (!isUnauthorized(error)) {
+                    setAuthError(error instanceof Error ? error.message : "Unable to reach the server.");
                 }
-
-                const storedPassword = sessionStore.get();
-
-                if (storedPassword) {
-                    try {
-                        const data = await decryptVault(storedVault, storedPassword);
-
-                        setMasterPassword(storedPassword);
-                        setCredentials(data.credentials);
-                        setUnlocked(true);
-                        setMode("unlock");
-                        return;
-                    } catch {
-                        // Invalid or outdated session
-                        sessionStore.remove();
-                    }
-                }
-
-                setMode("unlock");
-            } catch {
-                setMessage("Unable to access local browser storage.");
+                setPhase("signedOut");
             }
         };
 
-        initializeVault();
+        restoreSession();
+        return () => {
+            cancelled = true;
+        };
     }, []);
 
     const filtered = useMemo(
@@ -88,66 +142,218 @@ export default function App() {
         [credentials, query]
     );
 
+    const menuCredential = menuAnchor ? (credentials.find((item) => item.id === menuAnchor.id) ?? null) : null;
+
+    function closeMenu() {
+        setMenuAnchor(null);
+    }
+
+    function toggleMenu(id: string, trigger: HTMLElement) {
+        setMenuAnchor((current) => (current?.id === id ? null : { id, el: trigger }));
+    }
+
+    function openAddDialog() {
+        setEditing(null);
+        setDialogOpen(true);
+    }
+
+    function toggleVisible(id: string) {
+        setVisibleIds((old) => {
+            const next = new Set(old);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
+    }
+
+    function openIpAddress(address: string) {
+        const url = toWebUrl(address);
+        if (!url) {
+            setMessage(`"${address}" is not a valid web address.`);
+            return;
+        }
+        window.open(url, "_blank", "noopener,noreferrer");
+    }
+
     async function persist(next: Credential[], password = masterPassword) {
         const encrypted = await encryptVault({ version: 1, credentials: next }, password);
-        await writeVault(encrypted);
-        setEncryptedVault(encrypted);
+        await api.putVault(encrypted);
         setCredentials(next);
     }
 
-    async function unlockOrCreate(event: React.FormEvent) {
-        event.preventDefault();
-        setBusy(true);
+    function resetVaultState() {
+        setMasterPassword("");
+        setCredentials([]);
+        setVisibleIds(new Set());
+        closeMenu();
+        setDialogOpen(false);
+        setEditing(null);
+        setQuery("");
         setMessage("");
+    }
+
+    function handleExpiredSession() {
+        resetVaultState();
+        setUser(null);
+        setAuthMode("signin");
+        setAuthError("");
+        setAuthNotice("Your session expired. Please sign in again.");
+        setPhase("signedOut");
+    }
+
+    function reportVaultError(error: unknown, fallback: string) {
+        if (isUnauthorized(error)) {
+            handleExpiredSession();
+            return;
+        }
+        setMessage(error instanceof ApiError && error.message ? `${fallback} ${error.message}` : fallback);
+    }
+
+    async function handleAuthSubmit(values: AuthSubmit) {
+        setAuthBusy(true);
+        setAuthError("");
+        setAuthNotice("");
+        let pendingUser: AuthUser | null = null;
+
         try {
-            if (mode === "create") {
-                if (masterPassword.length < 8) throw new Error("Use a master password with at least 12 characters.");
-                if (masterPassword !== confirmPassword) throw new Error("The master passwords do not match.");
-                await persist([], masterPassword);
-                setUnlocked(true);
-                sessionStore.store(masterPassword);
-            } else {
-                if (!encryptedVault) throw new Error("No vault backup was found in this browser.");
-                const data = await decryptVault(encryptedVault, masterPassword);
-                setCredentials(data.credentials);
-                setUnlocked(true);
-                sessionStore.store(masterPassword);
+            if (values.mode === "unlock") {
+                const { vault } = await api.getVault();
+                let nextCredentials: Credential[];
+
+                if (vault) {
+                    let data;
+                    try {
+                        data = await decryptVault(vault, values.password);
+                    } catch {
+                        throw new Error("Incorrect master password. Please try again.");
+                    }
+                    nextCredentials = data.credentials;
+                } else {
+                    // The account exists but its initial vault upload never finished.
+                    const emptyVault = await encryptVault({ version: 1, credentials: [] }, values.password);
+                    await api.putVault(emptyVault);
+                    nextCredentials = [];
+                }
+
+                setMasterPassword(values.password);
+                setCredentials(nextCredentials);
+                setPhase("unlocked");
+                return;
             }
-        } catch (error: any) {
-            setMessage(
-                mode === "unlock"
-                    ? "Unable to unlock. Check your master password or import the correct backup."
-                    : error.message
-                      ? error.message
-                      : "Unable to create the vault. Please check your entries."
-            );
+
+            const email = normalizeEmail(values.email);
+            if (!isValidEmail(email)) throw new Error("Enter a valid email address.");
+            if (!values.password) throw new Error("Enter your master password.");
+
+            if (values.mode === "register") {
+                if (values.password.length < MASTER_PASSWORD_MIN_LENGTH) {
+                    throw new Error(`Use a master password with at least ${MASTER_PASSWORD_MIN_LENGTH} characters.`);
+                }
+                if (values.password !== values.confirmPassword) {
+                    throw new Error("The master passwords do not match.");
+                }
+            }
+
+            const authKey = await deriveAuthKey(values.password, email);
+
+            if (values.mode === "register") {
+                const { user: newUser } = await api.register(email, authKey);
+                pendingUser = newUser;
+                setUser(newUser);
+
+                // Carry over a vault from the pre-account (IndexedDB) version when
+                // it can be decrypted with the newly chosen master password.
+                let envelope: EncryptedVault | null = null;
+                let initialCredentials: Credential[] = [];
+                let migratedLegacyVault = false;
+                const legacyVault = await readLegacyVault().catch(() => null);
+                if (legacyVault) {
+                    try {
+                        const legacyData = await decryptVault(legacyVault, values.password);
+                        envelope = legacyVault;
+                        initialCredentials = legacyData.credentials;
+                        migratedLegacyVault = true;
+                    } catch {
+                        // The local vault uses a different password; leave it untouched.
+                    }
+                }
+
+                if (!envelope) {
+                    envelope = await encryptVault({ version: 1, credentials: [] }, values.password);
+                }
+                await api.putVault(envelope);
+                if (migratedLegacyVault) {
+                    await clearLegacyVault().catch(() => undefined);
+                }
+
+                pendingUser = null;
+                setMasterPassword(values.password);
+                setCredentials(initialCredentials);
+                setPhase("unlocked");
+                return;
+            }
+
+            const { user: signedInUser } = await api.login(email, authKey);
+            setUser(signedInUser);
+            const { vault } = await api.getVault();
+            let data;
+
+            if (vault) {
+                try {
+                    data = await decryptVault(vault, values.password);
+                } catch {
+                    await api.logout().catch(() => undefined);
+                    setUser(null);
+                    throw new Error("Unable to decrypt your vault with that master password. Please try again.");
+                }
+            } else {
+                data = { version: 1 as const, credentials: [] as Credential[] };
+                await api.putVault(await encryptVault(data, values.password));
+            }
+
+            setMasterPassword(values.password);
+            setCredentials(data.credentials);
+            setPhase("unlocked");
+        } catch (error) {
+            if (values.mode === "unlock" && isUnauthorized(error)) {
+                handleExpiredSession();
+                return;
+            }
+            if (pendingUser) {
+                setPhase("locked");
+                setAuthError("Your account was created, but the vault could not be saved. Enter your master password to finish setting it up.");
+                return;
+            }
+            setAuthError(error instanceof Error ? error.message : "Something went wrong. Please try again.");
         } finally {
-            setBusy(false);
+            setAuthBusy(false);
         }
     }
 
-    function saveCredential(value: Omit<Credential, "id" | "createdAt" | "updatedAt">) {
+    async function saveCredential(value: Omit<Credential, "id" | "createdAt" | "updatedAt">) {
         const now = new Date().toISOString();
         const next = editing
             ? credentials.map((item) => (item.id === editing.id ? { ...item, ...value, updatedAt: now } : item))
             : [{ ...value, id: crypto.randomUUID(), createdAt: now, updatedAt: now }, ...credentials];
-        persist(next)
-            .then(() => {
-                setDialogOpen(false);
-                setEditing(null);
-                setMessage("Credential saved.");
-            })
-            .catch(() => setMessage("Could not save the credential."));
+
+        try {
+            await persist(next);
+            setDialogOpen(false);
+            setEditing(null);
+            setMessage("Credential saved.");
+        } catch (error) {
+            reportVaultError(error, "Could not save the credential.");
+        }
     }
 
     async function removeCredential(id: string) {
+        closeMenu();
         if (!window.confirm("Delete this credential permanently from the current vault?")) return;
         try {
             await persist(credentials.filter((item) => item.id !== id));
-            setMenuId(null);
             setMessage("Credential deleted.");
-        } catch {
-            setMessage("Could not delete the credential.");
+        } catch (error) {
+            reportVaultError(error, "Could not delete the credential.");
         }
     }
 
@@ -169,19 +375,14 @@ export default function App() {
             if (password === null) return;
             const data = await decryptVault(backup, password);
             if (!window.confirm(`Import ${data.credentials.length} credentials? This will replace the current vault.`)) return;
-            if (!unlocked) {
-                await writeVault(backup);
-                setEncryptedVault(backup);
-                setVaultExists(true);
-                setMasterPassword(password);
-                setCredentials(data.credentials);
-                setUnlocked(true);
-            } else {
-                await persist(data.credentials);
-            }
+            await persist(data.credentials);
             setMessage("Encrypted backup imported.");
-        } catch {
-            setMessage("Import failed. The file may be invalid or the master password may be incorrect.");
+        } catch (error) {
+            if (isUnauthorized(error)) {
+                handleExpiredSession();
+            } else {
+                setMessage("Import failed. The file may be invalid or the master password may be incorrect.");
+            }
         } finally {
             if (fileInput.current) fileInput.current.value = "";
         }
@@ -197,267 +398,484 @@ export default function App() {
     }
 
     function lock() {
-        setUnlocked(false);
-        setMasterPassword("");
-        setConfirmPassword("");
-        setCredentials([]);
-        setVisibleIds(new Set());
-        setMode("unlock");
-        sessionStore.remove();
+        resetVaultState();
+        setAuthError("");
+        setAuthNotice("");
+        setPhase("locked");
     }
 
-    if (vaultExists === null)
-        return (
-            <main className="page-shell">
-                <div className="loading">Loading vault…</div>
-            </main>
-        );
+    async function logout() {
+        try {
+            await api.logout();
+        } catch {
+            // Clear the local session even if the server cannot be reached.
+        }
+        resetVaultState();
+        setUser(null);
+        setAuthMode("signin");
+        setAuthError("");
+        setAuthNotice("");
+        setPhase("signedOut");
+    }
 
-    if (!unlocked)
+    function changeAuthMode(next: "signin" | "register") {
+        setAuthMode(next);
+        setAuthError("");
+        setAuthNotice("");
+    }
+
+    if (phase !== "unlocked") {
+        if (phase === "loading") {
+            return (
+                <Box
+                    component="main"
+                    sx={{
+                        minHeight: "100vh",
+                        display: "grid",
+                        placeItems: "center",
+                        bgcolor: "background.default",
+                        color: "text.secondary",
+                    }}
+                >
+                    <Stack spacing={1.5} sx={{ alignItems: "center" }}>
+                        <CircularProgress size={26} thickness={4} aria-hidden="true" />
+                        <Typography variant="body2">Loading vault…</Typography>
+                    </Stack>
+                </Box>
+            );
+        }
+
+        const mode: AuthMode = phase === "locked" ? "unlock" : authMode;
         return (
-            <main className="auth-shell">
-                <form className="auth-card" onSubmit={unlockOrCreate}>
-                    <div className="brand-mark">
-                        <ShieldCheck size={25} />
-                    </div>
-                    <h1>{mode === "create" ? "Create your vault" : "Unlock your vault"}</h1>
-                    <p>
-                        {mode === "create"
-                            ? "Set a strong master password. It cannot be recovered if you forget it."
-                            : "Enter your master password to access your encrypted credentials."}
-                    </p>
-                    <label>
-                        Master password
-                        <input
-                            type="password"
-                            value={masterPassword}
-                            onChange={(e) => setMasterPassword(e.target.value)}
-                            autoFocus
-                            autoComplete="current-password"
-                            required
-                            placeholder="At least 12 characters"
-                        />
-                    </label>
-                    {mode === "create" && (
-                        <label>
-                            Confirm master password
-                            <input
-                                type="password"
-                                value={confirmPassword}
-                                onChange={(e) => setConfirmPassword(e.target.value)}
-                                autoComplete="new-password"
-                                required
-                                placeholder="Re-enter master password"
-                            />
-                        </label>
-                    )}
-                    {message && <div className="notice notice-error">{message}</div>}
-                    <button className="button button-primary full-width" disabled={busy}>
-                        {busy ? "Please wait…" : mode === "create" ? "Create encrypted vault" : "Unlock vault"}
-                    </button>
-                    {mode === "unlock" && (
-                        <button type="button" className="text-button" onClick={() => fileInput.current?.click()}>
-                            Import an encrypted backup
-                        </button>
-                    )}
-                    <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={(e) => importVault(e.target.files?.[0])} />
-                    <div className="security-note">
-                        <LockKeyhole size={15} /> Your vault is encrypted locally. No account or server is used.
-                    </div>
-                </form>
-            </main>
+            <Box
+                component="main"
+                sx={{
+                    minHeight: "100vh",
+                    display: "grid",
+                    placeItems: "center",
+                    p: { xs: 2, sm: 3 },
+                    bgcolor: "background.default",
+                    backgroundImage: "radial-gradient(circle at 50% 0%, rgba(63, 91, 139, 0.07), transparent 55%)",
+                }}
+            >
+                <AuthScreen
+                    mode={mode}
+                    userEmail={user?.email}
+                    busy={authBusy}
+                    error={authError}
+                    notice={authNotice}
+                    onSubmit={handleAuthSubmit}
+                    onModeChange={changeAuthMode}
+                    onSignOut={logout}
+                />
+            </Box>
+        );
+    }
+
+    const renderMenuTrigger = (item: Credential) => (
+        <IconButton
+            type="button"
+            size="small"
+            data-action-menu-trigger
+            aria-label={`Actions for ${item.title}`}
+            aria-haspopup="menu"
+            aria-expanded={menuAnchor?.id === item.id}
+            onClick={(event) => toggleMenu(item.id, event.currentTarget)}
+        >
+            <MoreHorizontal size={19} />
+        </IconButton>
+    );
+
+    const renderPassword = (item: Credential) => {
+        const visible = visibleIds.has(item.id);
+        return (
+            <Stack direction="row" spacing={0.25} sx={{ minWidth: 0, alignItems: "center" }}>
+                <Box component="span" sx={maskedTextSx}>
+                    {visible ? item.password : "••••••••••••"}
+                </Box>
+                <Tooltip title={visible ? "Hide password" : "Show password"}>
+                    <IconButton
+                        type="button"
+                        size="small"
+                        aria-label={visible ? "Hide password" : "Show password"}
+                        onClick={() => toggleVisible(item.id)}
+                    >
+                        {visible ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </IconButton>
+                </Tooltip>
+                <Tooltip title="Copy password">
+                    <IconButton type="button" size="small" aria-label="Copy password" onClick={() => copyText(item.password, "Password")}>
+                        <Copy size={15} />
+                    </IconButton>
+                </Tooltip>
+            </Stack>
+        );
+    };
+
+    const renderIpAddress = (item: Credential) =>
+        item.ipAddress ? (
+            <Stack direction="row" spacing={0.25} sx={{ minWidth: 0, alignItems: "center" }}>
+                <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    title={item.ipAddress}
+                    sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                >
+                    {item.ipAddress}
+                </Typography>
+                <Tooltip title={`Open ${item.ipAddress} in a new window`}>
+                    <IconButton
+                        type="button"
+                        size="small"
+                        aria-label={`Open ${item.ipAddress} in a new window`}
+                        onClick={() => openIpAddress(item.ipAddress)}
+                        sx={{
+                            flexShrink: 0,
+                            width: 28,
+                            height: 28,
+                            color: "primary.main",
+                            "&:hover": { bgcolor: "primary.light", color: "primary.dark" },
+                        }}
+                    >
+                        <ArrowRight size={15} />
+                    </IconButton>
+                </Tooltip>
+            </Stack>
+        ) : (
+            <Typography variant="body2" color="text.disabled">
+                —
+            </Typography>
         );
 
     return (
-        <main className="page-shell">
-            <header className="topbar">
-                <div className="brand">
-                    <div className="brand-mark small">
-                        <ShieldCheck size={21} />
-                    </div>
-                    <span
-                        style={{
-                            textTransform: "uppercase",
-                            letterSpacing: "0.25rem",
+        <Box sx={{ minHeight: "100vh", bgcolor: "background.default", display: "flex", flexDirection: "column" }}>
+            <AppBar position="sticky">
+                <Toolbar
+                    disableGutters
+                    sx={{
+                        width: "100%",
+                        maxWidth: 1160,
+                        mx: "auto",
+                        px: { xs: 2, sm: 3.5 },
+                        minHeight: { xs: "60px !important", sm: "68px !important" },
+                        gap: 1.5,
+                        justifyContent: "space-between",
+                    }}
+                >
+                    <Stack direction="row" spacing={1.25} sx={{ minWidth: 0, alignItems: "center" }}>
+                        <Box
+                            sx={{
+                                width: 36,
+                                height: 36,
+                                borderRadius: 2.5,
+                                flexShrink: 0,
+                                display: "grid",
+                                placeItems: "center",
+                                bgcolor: "primary.light",
+                                color: "primary.main",
+                            }}
+                        >
+                            <ShieldCheck size={21} />
+                        </Box>
+                        <Typography
+                            component="span"
+                            sx={{ fontWeight: 700, letterSpacing: "0.22em", textTransform: "uppercase", fontSize: 16 }}
+                        >
+                            Vault
+                        </Typography>
+                    </Stack>
+                    <Stack direction="row" spacing={{ xs: 0.5, sm: 1.25 }} sx={{ minWidth: 0, alignItems: "center" }}>
+                        <Chip
+                            size="small"
+                            label="Vault unlocked"
+                            icon={<Box component="span" sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: "success.main" }} />}
+                            sx={{
+                                display: { xs: "none", md: "inline-flex" },
+                                bgcolor: paperTokens.sheetMuted,
+                                border: `1px solid ${paperTokens.rule}`,
+                                color: "text.secondary",
+                                "& .MuiChip-icon": { ml: 1.25 },
+                            }}
+                        />
+                        <Typography
+                            variant="body2"
+                            color="text.secondary"
+                            title={user?.email}
+                            sx={{
+                                display: { xs: "none", sm: "block" },
+                                maxWidth: 180,
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                whiteSpace: "nowrap",
+                                fontWeight: 500,
+                            }}
+                        >
+                            {user?.email}
+                        </Typography>
+                        <Button color="inherit" size="small" startIcon={<LockKeyhole size={15} />} onClick={lock} sx={{ whiteSpace: "nowrap" }}>
+                            Lock
+                        </Button>
+                        <Button color="inherit" size="small" startIcon={<LogOut size={15} />} onClick={logout} sx={{ whiteSpace: "nowrap" }}>
+                            Log out
+                        </Button>
+                    </Stack>
+                </Toolbar>
+            </AppBar>
+
+            <Box component="section" sx={{ width: "100%", maxWidth: 1160, mx: "auto", px: { xs: 2, sm: 3.5 }, pt: { xs: 3.5, sm: 5 }, pb: 4, flex: 1 }}>
+                <Stack
+                    direction="row"
+                    spacing={2}
+                    sx={{
+                        mb: { xs: 2.5, sm: 3.5 },
+                        justifyContent: "space-between",
+                        alignItems: { xs: "flex-start", sm: "center" },
+                    }}
+                >
+                    <Box sx={{ minWidth: 0 }}>
+                        <Typography variant="h1" sx={{ mb: 0.5 }}>
+                            Credentials
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                            Manage your saved login details in one private place.
+                        </Typography>
+                    </Box>
+                    <Button variant="contained" startIcon={<Plus size={17} />} onClick={openAddDialog} sx={{ flexShrink: 0 }}>
+                        Add credential
+                    </Button>
+                </Stack>
+
+                <Stack
+                    direction={{ xs: "column", sm: "row" }}
+                    spacing={1.25}
+                    sx={{ mb: 2, alignItems: { xs: "stretch", sm: "center" } }}
+                >
+                    <TextField
+                        value={query}
+                        onChange={(event) => setQuery(event.target.value)}
+                        placeholder="Search title, username, IP address…"
+                        sx={{ flex: 1, maxWidth: { sm: 520 } }}
+                        slotProps={{
+                            htmlInput: { "aria-label": "Search credentials" },
+                            input: {
+                                startAdornment: (
+                                    <InputAdornment position="start">
+                                        <Search size={17} />
+                                    </InputAdornment>
+                                ),
+                                endAdornment: query ? (
+                                    <InputAdornment position="end">
+                                        <IconButton type="button" size="small" edge="end" aria-label="Clear search" onClick={() => setQuery("")}>
+                                            <X size={15} />
+                                        </IconButton>
+                                    </InputAdornment>
+                                ) : undefined,
+                            },
                         }}
-                    >
-                        Vault
-                    </span>
-                </div>
-                <div className="topbar-right">
-                    <span className="secure-label">
-                        <span className="status-dot" /> Vault unlocked
-                    </span>
-                    <button className="button button-quiet" onClick={lock}>
-                        <LockKeyhole size={15} /> Lock
-                    </button>
-                </div>
-            </header>
-            <section className="content">
-                <div className="page-heading">
-                    <div>
-                        <h1>Credentials</h1>
-                        <p>Manage your saved login details in one private place.</p>
-                    </div>
-                    <button
-                        className="button button-primary"
-                        onClick={() => {
-                            setEditing(null);
-                            setDialogOpen(true);
-                        }}
-                    >
-                        <Plus size={17} /> Add credential
-                    </button>
-                </div>
-                <div className="toolbar">
-                    <div className="search-box">
-                        <Search size={17} />
-                        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search title, username, IP address…" />
-                        {query && (
-                            <button className="icon-button" onClick={() => setQuery("")} aria-label="Clear search">
-                                <X size={15} />
-                            </button>
-                        )}
-                    </div>
-                    <div className="toolbar-actions">
-                        <button className="button button-secondary" onClick={() => fileInput.current?.click()}>
-                            <FileUp size={16} /> Import
-                        </button>
-                        <button className="button button-secondary" onClick={exportVault}>
-                            <FileDown size={16} /> Export
-                        </button>
+                    />
+                    <Stack direction="row" spacing={1} sx={{ justifyContent: { xs: "flex-end", sm: "flex-start" } }}>
+                        <Button
+                            variant="outlined"
+                            color="inherit"
+                            startIcon={<FileUp size={16} />}
+                            onClick={() => fileInput.current?.click()}
+                        >
+                            Import
+                        </Button>
+                        <Button variant="outlined" color="inherit" startIcon={<FileDown size={16} />} onClick={exportVault}>
+                            Export
+                        </Button>
                         <input
                             ref={fileInput}
                             type="file"
                             accept="application/json,.json"
                             hidden
-                            onChange={(e) => importVault(e.target.files?.[0])}
+                            onChange={(event) => importVault(event.target.files?.[0])}
                         />
-                    </div>
-                </div>
+                    </Stack>
+                </Stack>
+
                 {message && (
-                    <div className="notice notice-info" role="status">
+                    <Alert severity="info" role="status" onClose={() => setMessage("")} closeText="Dismiss" sx={{ mb: 2 }}>
                         {message}
-                        <button className="icon-button" onClick={() => setMessage("")} aria-label="Dismiss">
-                            <X size={15} />
-                        </button>
-                    </div>
+                    </Alert>
                 )}
-                <div className="table-card">
-                    <div className="table-scroll">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Title / Username</th>
-                                    <th>Password</th>
-                                    <th>IP address</th>
-                                    <th>Notes</th>
-                                    <th>
-                                        <span className="sr-only">Actions</span>
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {filtered.map((item) => (
-                                    <tr key={item.id}>
-                                        <td>
-                                            <div className="credential-title">
-                                                <div className="service-icon">
-                                                    <KeyRound size={16} />
-                                                </div>
-                                                <div>
-                                                    <strong>{item.title}</strong>
-                                                    <span>{item.username || "No username"}</span>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <div className="password-cell">
-                                                <span className="masked">{visibleIds.has(item.id) ? item.password : "••••••••••••"}</span>
-                                                <button
-                                                    className="icon-button"
-                                                    title={visibleIds.has(item.id) ? "Hide password" : "Show password"}
-                                                    onClick={() =>
-                                                        setVisibleIds((old) => {
-                                                            const next = new Set(old);
-                                                            next.has(item.id) ? next.delete(item.id) : next.add(item.id);
-                                                            return next;
-                                                        })
-                                                    }
+
+                <Paper variant="outlined" sx={{ overflow: "hidden", borderRadius: 3, borderColor: paperTokens.rule }}>
+                    {filtered.length === 0 ? (
+                        <Stack spacing={1} sx={{ py: 7, px: 2, color: "text.disabled", textAlign: "center", alignItems: "center", justifyContent: "center" }}>
+                            <KeyRound size={26} />
+                            <Typography variant="subtitle2" color="text.primary" sx={{ fontWeight: 600 }}>
+                                {credentials.length ? "No matching credentials" : "Your vault is empty"}
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                                {credentials.length ? "Try another search term." : "Add your first credential to get started."}
+                            </Typography>
+                            {!credentials.length && (
+                                <Button variant="contained" size="small" startIcon={<Plus size={16} />} onClick={openAddDialog} sx={{ mt: 1 }}>
+                                    Add credential
+                                </Button>
+                            )}
+                        </Stack>
+                    ) : isCompact ? (
+                        <Stack spacing={1.5} sx={{ p: 1.5 }}>
+                            {filtered.map((item) => (
+                                <Paper
+                                    key={item.id}
+                                    variant="outlined"
+                                    sx={{ p: 2, borderRadius: 2.5, borderColor: paperTokens.rule, bgcolor: paperTokens.sheet }}
+                                >
+                                    <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start", justifyContent: "space-between" }}>
+                                        <Stack direction="row" spacing={1.25} sx={{ minWidth: 0, flex: 1, alignItems: "center" }}>
+                                            <Box sx={serviceIconSx}>
+                                                <KeyRound size={16} />
+                                            </Box>
+                                            <Box sx={{ minWidth: 0 }}>
+                                                <Typography variant="body2" sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>
+                                                    {item.title}
+                                                </Typography>
+                                                <Typography variant="caption" color="text.secondary" sx={{ display: "block", overflowWrap: "anywhere" }}>
+                                                    {item.username || "No username"}
+                                                </Typography>
+                                            </Box>
+                                        </Stack>
+                                        {renderMenuTrigger(item)}
+                                    </Stack>
+                                    <Stack spacing={1.25} sx={{ mt: 1.75 }}>
+                                        <Box>
+                                            <Box component="span" sx={fieldLabelSx}>
+                                                Password
+                                            </Box>
+                                            {renderPassword(item)}
+                                        </Box>
+                                        {item.ipAddress && (
+                                            <Box>
+                                                <Box component="span" sx={fieldLabelSx}>
+                                                    IP address
+                                                </Box>
+                                                {renderIpAddress(item)}
+                                            </Box>
+                                        )}
+                                        {item.notes && (
+                                            <Box>
+                                                <Box component="span" sx={fieldLabelSx}>
+                                                    Notes
+                                                </Box>
+                                                <Typography
+                                                    variant="body2"
+                                                    color="text.secondary"
+                                                    sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
                                                 >
-                                                    {visibleIds.has(item.id) ? <EyeOff size={16} /> : <Eye size={16} />}
-                                                </button>
-                                                <button
-                                                    className="icon-button"
-                                                    title="Copy password"
-                                                    onClick={() => copyText(item.password, "Password")}
-                                                >
-                                                    <Copy size={15} />
-                                                </button>
-                                            </div>
-                                        </td>
-                                        <td className="muted-cell">{item.ipAddress || "—"}</td>
-                                        <td className="notes-cell" title={item.notes}>
-                                            {item.notes || "—"}
-                                        </td>
-                                        <td className="actions-cell">
-                                            <div className="action-wrap">
-                                                <button
-                                                    className="icon-button"
-                                                    aria-label={`Actions for ${item.title}`}
-                                                    onClick={() => setMenuId(menuId === item.id ? null : item.id)}
-                                                >
-                                                    <MoreHorizontal size={19} />
-                                                </button>
-                                                {menuId === item.id && (
-                                                    <div className="action-menu">
-                                                        <button
-                                                            onClick={() => {
-                                                                setEditing(item);
-                                                                setDialogOpen(true);
-                                                                setMenuId(null);
+                                                    {item.notes}
+                                                </Typography>
+                                            </Box>
+                                        )}
+                                    </Stack>
+                                </Paper>
+                            ))}
+                        </Stack>
+                    ) : (
+                        <TableContainer>
+                            <Table sx={{ tableLayout: "fixed" }}>
+                                <TableHead>
+                                    <TableRow>
+                                        <TableCell sx={{ width: "25%" }}>Title / Username</TableCell>
+                                        <TableCell sx={{ width: 216 }}>Password</TableCell>
+                                        <TableCell sx={{ width: 176 }}>IP address</TableCell>
+                                        <TableCell>Notes</TableCell>
+                                        <TableCell align="right" sx={{ width: 60, pr: 2 }}>
+                                            <Box component="span" className="sr-only">
+                                                Actions
+                                            </Box>
+                                        </TableCell>
+                                    </TableRow>
+                                </TableHead>
+                                <TableBody>
+                                    {filtered.map((item) => (
+                                        <TableRow key={item.id} hover>
+                                            <TableCell>
+                                                <Stack direction="row" spacing={1.25} sx={{ minWidth: 0, alignItems: "center" }}>
+                                                    <Box sx={serviceIconSx}>
+                                                        <KeyRound size={16} />
+                                                    </Box>
+                                                    <Box sx={{ minWidth: 0 }}>
+                                                        <Typography
+                                                            variant="body2"
+                                                            title={item.title}
+                                                            sx={{
+                                                                fontWeight: 600,
+                                                                overflow: "hidden",
+                                                                textOverflow: "ellipsis",
+                                                                whiteSpace: "nowrap",
                                                             }}
                                                         >
-                                                            <Pencil size={14} /> Edit
-                                                        </button>
-                                                        <button onClick={() => copyText(item.username, "Username")}>
-                                                            <Copy size={14} /> Copy username
-                                                        </button>
-                                                        <button className="danger-text" onClick={() => removeCredential(item.id)}>
-                                                            <Trash2 size={14} /> Delete
-                                                        </button>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                        {filtered.length === 0 && (
-                            <div className="empty-state">
-                                <KeyRound size={25} />
-                                <strong>{credentials.length ? "No matching credentials" : "Your vault is empty"}</strong>
-                                <span>{credentials.length ? "Try another search term." : "Add your first credential to get started."}</span>
-                                {!credentials.length && (
-                                    <button className="button button-primary" onClick={() => setDialogOpen(true)}>
-                                        <Plus size={16} /> Add credential
-                                    </button>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                    <div className="table-footer">
-                        <span>
+                                                            {item.title}
+                                                        </Typography>
+                                                        <Typography
+                                                            variant="caption"
+                                                            color="text.secondary"
+                                                            title={item.username}
+                                                            sx={{
+                                                                display: "block",
+                                                                overflow: "hidden",
+                                                                textOverflow: "ellipsis",
+                                                                whiteSpace: "nowrap",
+                                                            }}
+                                                        >
+                                                            {item.username || "No username"}
+                                                        </Typography>
+                                                    </Box>
+                                                </Stack>
+                                            </TableCell>
+                                            <TableCell>{renderPassword(item)}</TableCell>
+                                            <TableCell>{renderIpAddress(item)}</TableCell>
+                                            <TableCell>
+                                                <Typography
+                                                    variant="body2"
+                                                    color={item.notes ? "text.secondary" : "text.disabled"}
+                                                    title={item.notes || undefined}
+                                                    sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                                                >
+                                                    {item.notes || "—"}
+                                                </Typography>
+                                            </TableCell>
+                                            <TableCell align="right" sx={{ pr: 2 }}>
+                                                {renderMenuTrigger(item)}
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </TableContainer>
+                    )}
+                    <Stack
+                        direction="row"
+                        spacing={2}
+                        sx={{
+                            px: 2,
+                            py: 1.5,
+                            borderTop: `1px solid ${paperTokens.rule}`,
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                        }}
+                    >
+                        <Typography variant="caption" color="text.secondary">
                             {filtered.length} {filtered.length === 1 ? "credential" : "credentials"}
-                        </span>
-                        <span>Stored encrypted on this browser</span>
-                    </div>
-                </div>
-                <p className="footer-note">
-                    <LockKeyhole size={13} /> Your data stays in this browser unless you export a backup.
-                </p>
-            </section>
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary" sx={{ display: { xs: "none", sm: "block" } }}>
+                            Encrypted in your browser · synced to your account
+                        </Typography>
+                    </Stack>
+                </Paper>
+
+                <Stack direction="row" spacing={0.75} sx={{ mt: 2, color: "text.disabled", alignItems: "center", justifyContent: "center" }}>
+                    <LockKeyhole size={13} />
+                    <Typography variant="caption" color="text.disabled">
+                        Your data is encrypted before syncing to your account.
+                    </Typography>
+                </Stack>
+            </Box>
+
             <CredentialDialog
                 open={dialogOpen}
                 initial={editing}
@@ -467,6 +885,46 @@ export default function App() {
                 }}
                 onSave={saveCredential}
             />
-        </main>
+
+            {menuCredential && menuAnchor && (
+                <Menu
+                    anchorEl={menuAnchor.el}
+                    open
+                    onClose={closeMenu}
+                    anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+                    transformOrigin={{ vertical: "top", horizontal: "right" }}
+                    slotProps={{
+                        paper: { sx: { minWidth: 180, mt: 0.75 } },
+                        list: { "aria-label": `Actions for ${menuCredential.title}` },
+                    }}
+                >
+                    <MenuItem
+                        onClick={() => {
+                            const credential = menuCredential;
+                            closeMenu();
+                            setEditing(credential);
+                            setDialogOpen(true);
+                        }}
+                    >
+                        <Pencil size={15} />
+                        <Box component="span">Edit</Box>
+                    </MenuItem>
+                    <MenuItem
+                        onClick={() => {
+                            const credential = menuCredential;
+                            closeMenu();
+                            copyText(credential.username, "Username");
+                        }}
+                    >
+                        <Copy size={15} />
+                        <Box component="span">Copy username</Box>
+                    </MenuItem>
+                    <MenuItem onClick={() => removeCredential(menuCredential.id)} sx={{ color: "error.main", "&:hover": { bgcolor: "#fbeeec" } }}>
+                        <Trash2 size={15} />
+                        <Box component="span">Delete</Box>
+                    </MenuItem>
+                </Menu>
+            )}
+        </Box>
     );
 }
