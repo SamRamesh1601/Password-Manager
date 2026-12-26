@@ -1,3 +1,8 @@
+export type AuthUser = {
+    id: number;
+    email: string;
+};
+
 export type Credential = {
     id: string;
     title: string;

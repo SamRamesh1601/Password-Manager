@@ -1,4 +1,17 @@
 import { useEffect, useState } from "react";
+import {
+    Box,
+    Button,
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogTitle,
+    IconButton,
+    InputAdornment,
+    Stack,
+    TextField,
+    Typography,
+} from "@mui/material";
 import { Eye, EyeOff, X } from "lucide-react";
 import type { Credential } from "../types";
 
@@ -33,89 +46,109 @@ export default function CredentialDialog({ open, initial, onClose, onSave }: Pro
             );
         setVisible(false);
     }, [open, initial]);
-    if (!open) return null;
+
     const update = (key: keyof typeof form, value: string) => setForm((old) => ({ ...old, [key]: value }));
     const submit = (event: React.FormEvent) => {
         event.preventDefault();
         if (!form.title.trim()) return;
         onSave(form);
     };
+
     return (
-        <div
-            className="modal-backdrop"
-            onMouseDown={(e) => {
-                if (e.target === e.currentTarget) onClose();
-            }}
-        >
-            <form className="dialog" onSubmit={submit}>
-                <div className="dialog-heading">
-                    <div>
-                        <h2>{initial ? "Edit credential" : "Add credential"}</h2>
-                        <p>Store the login details in your encrypted vault.</p>
-                    </div>
-                    <button type="button" className="icon-button" onClick={onClose} aria-label="Close">
+        <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+            <Box component="form" onSubmit={submit}>
+                <DialogTitle
+                    component="div"
+                    sx={{
+                        display: "flex",
+                        alignItems: "flex-start",
+                        justifyContent: "space-between",
+                        gap: 2,
+                        px: 3,
+                        pt: 2.5,
+                        pb: 1,
+                    }}
+                >
+                    <Box>
+                        <Typography variant="h2" component="h2">
+                            {initial ? "Edit credential" : "Add credential"}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                            Store the login details in your encrypted vault.
+                        </Typography>
+                    </Box>
+                    <IconButton type="button" size="small" onClick={onClose} aria-label="Close">
                         <X size={19} />
-                    </button>
-                </div>
-                <label>
-                    <span>
-                        Title<span className="required">*</span>
-                    </span>{" "}
-                    <input
-                        autoFocus
-                        value={form.title}
-                        onChange={(e) => update("title", e.target.value)}
-                        placeholder="e.g. Production Server"
-                        required
-                        maxLength={100}
-                    />
-                </label>
-                <label>
-                    Username
-                    <input
-                        value={form.username}
-                        onChange={(e) => update("username", e.target.value)}
-                        placeholder="Enter username"
-                        autoComplete="off"
-                    />
-                </label>
-                <label>
-                    Password
-                    <div className="password-input">
-                        <input
+                    </IconButton>
+                </DialogTitle>
+                <DialogContent sx={{ px: 3, pt: 1.5 }}>
+                    <Stack spacing={2}>
+                        <TextField
+                            label="Title"
+                            value={form.title}
+                            onChange={(event) => update("title", event.target.value)}
+                            placeholder="e.g. Production Server"
+                            required
+                            autoFocus
+                            slotProps={{ htmlInput: { maxLength: 100 } }}
+                        />
+                        <TextField
+                            label="Username"
+                            value={form.username}
+                            onChange={(event) => update("username", event.target.value)}
+                            placeholder="Enter username"
+                            autoComplete="off"
+                        />
+                        <TextField
+                            label="Password"
                             type={visible ? "text" : "password"}
                             value={form.password}
-                            onChange={(e) => update("password", e.target.value)}
+                            onChange={(event) => update("password", event.target.value)}
                             placeholder="Enter password"
                             autoComplete="new-password"
+                            slotProps={{
+                                input: {
+                                    endAdornment: (
+                                        <InputAdornment position="end">
+                                            <IconButton
+                                                type="button"
+                                                size="small"
+                                                edge="end"
+                                                onClick={() => setVisible((current) => !current)}
+                                                aria-label={visible ? "Hide password" : "Show password"}
+                                            >
+                                                {visible ? <EyeOff size={17} /> : <Eye size={17} />}
+                                            </IconButton>
+                                        </InputAdornment>
+                                    ),
+                                },
+                            }}
                         />
-                        <button
-                            type="button"
-                            className="icon-button"
-                            onClick={() => setVisible(!visible)}
-                            aria-label={visible ? "Hide password" : "Show password"}
-                        >
-                            {visible ? <EyeOff size={17} /> : <Eye size={17} />}
-                        </button>
-                    </div>
-                </label>
-                <label>
-                    IP address
-                    <input value={form.ipAddress} onChange={(e) => update("ipAddress", e.target.value)} placeholder="e.g. 192.168.1.10" />
-                </label>
-                <label>
-                    Notes
-                    <textarea value={form.notes} onChange={(e) => update("notes", e.target.value)} placeholder="Additional information..." rows={3} />
-                </label>
-                <div className="dialog-actions">
-                    <button type="button" className="button button-secondary" onClick={onClose}>
+                        <TextField
+                            label="IP address"
+                            value={form.ipAddress}
+                            onChange={(event) => update("ipAddress", event.target.value)}
+                            placeholder="e.g. 192.168.1.10"
+                        />
+                        <TextField
+                            label="Notes"
+                            value={form.notes}
+                            onChange={(event) => update("notes", event.target.value)}
+                            placeholder="Additional information..."
+                            multiline
+                            rows={3}
+                        />
+                    </Stack>
+                </DialogContent>
+                <DialogActions sx={{ px: 3, pt: 1, pb: 2.5, gap: 1 }}>
+                    <Button type="button" variant="outlined" onClick={onClose}>
                         Cancel
-                    </button>
-                    <button className="button button-primary" type="submit">
+                    </Button>
+                    <Button type="submit" variant="contained">
                         {initial ? "Save changes" : "Save credential"}
-                    </button>
-                </div>
-            </form>
-        </div>
+                    </Button>
+                </DialogActions>
+            </Box>
+        </Dialog>
     );
 }

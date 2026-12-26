@@ -1,60 +1,155 @@
 # Personal Password Manager
 
-A minimal, browser-based password vault. It has no backend, API server, or database server.
+A password vault with a **Fastify + MySQL** backend. Accounts are authenticated with an email and master password, and the vault is still **encrypted in the browser** (AES-256-GCM) before it is synced. The server only ever stores ciphertext.
 
 ## Features
 
-- Single-page credential table
-- Add, edit, delete credentials
-- Search by title, username, IP address, or notes
-- Reveal/hide passwords and copy passwords/usernames
+- Account creation, sign-in, lock/unlock, and sign-out
+- Per-user encrypted vault stored in MySQL via a Fastify REST API
+- HttpOnly session cookies, scrypt-hashed login verifiers, rate-limited auth endpoints
+- Credential table: add, edit, delete, search, reveal/copy passwords, notes
+- Material UI interface with a warm "Paper" color-token theme, responsive credential cards on small screens, and a floating row action menu
+- One-click opening of a credential's IP address/host in a new browser tab
 - Encrypted JSON import/export
-- Master-password unlock
-- AES-256-GCM encryption using the browser Web Crypto API
-- IndexedDB stores only the encrypted vault
-- Docker + Nginx deployment
+- Automatic migration of a pre-account local (IndexedDB) vault when creating an account with the same master password
+- Docker Compose stack: MySQL + API + Nginx (HTTPS, proxies `/api` to the API)
 
-## Run locally
+## Architecture
 
-Requirements: Node.js 22+ and npm.
-
-```bash
-npm install
-npm run dev
+```
+Browser (React)
+  ├─ master password ─┬─► PBKDF2 (600k) + email salt ─► authKey ─► POST /api/auth/* (login verifier)
+  │                   └─► PBKDF2 (600k) + random salt ─► AES-256-GCM vault (never leaves browser in plaintext)
+  └─ fetch /api/* ─► Nginx ─► Fastify (server/) ─► MySQL (users, sessions, vaults)
 ```
 
-Open the local URL printed by Vite.
+- Only the derived `authKey` is sent to the server; the master password never leaves the browser.
+- The server hashes the `authKey` again with scrypt before storing it.
+- `vaults.envelope` is the encrypted vault blob produced by `src/services/crypto.ts`; the API validates its shape and stores it as-is.
 
-## Run with Docker
+## Run with Docker Compose
+
+Requirements: Docker.
 
 ```bash
+cp .env.example .env      # then set MYSQL_ROOT_PASSWORD
 docker compose up -d --build
 ```
 
-Open http://localhost:8085
+Open <https://localhost:8085> (self-signed certificate; accept the browser warning for local development).
 
-Stop:
+Services:
+
+| Service | Container | Notes |
+| --- | --- | --- |
+| `mysql` | `password-manager-mysql` | MySQL 8.4. Internal port 3306; exposed on `127.0.0.1:${MYSQL_EXPOSED_PORT:-3308}` (default 3308 to avoid clashing with a `dev-mysql` on 3307). Database `password_manager` is created automatically. |
+| `api` | `password-manager-api` | Fastify API on internal port 3000. Runs pending SQL migrations at startup. |
+| `password-manager` | `password-manager` | Nginx serving the built frontend on 8080/8085 and proxying `/api` to `api:3000`. |
+
+Stop the stack:
 
 ```bash
 docker compose down
 ```
 
-## Important storage behavior
+## Local development
 
-The browser stores the encrypted vault in IndexedDB for the current browser profile and origin. Docker serves the static frontend only; it does not store vault data. Browser storage can be cleared by the user or browser, so export regular encrypted backups.
+Requirements: Node.js 22+, npm, and a MySQL 8 server (for example the `dev-mysql` container from the shared dev services on `127.0.0.1:3307`).
 
-Importing a backup replaces the currently unlocked vault after confirmation. The backup's master password is requested to decrypt it; the imported records are then re-encrypted with the currently unlocked vault's master password.
+1. Install dependencies:
+
+   ```bash
+   npm install
+   npm run server:install
+   ```
+
+2. Configure the API:
+
+   ```bash
+   cp server/.env.example server/.env
+   ```
+
+   Set `DB_PASSWORD` (the defaults target `127.0.0.1:3307`, user `root`, database `password_manager`). The database is created on first run if it does not exist; you only need a MySQL user that can create databases and tables.
+
+3. Start the API (migrations run automatically on startup):
+
+   ```bash
+   npm run server:dev
+   ```
+
+   To apply migrations without starting the server: `npm run server:migrate`.
+
+4. Start the frontend in another terminal:
+
+   ```bash
+   npm run dev
+   ```
+
+   Open <https://localhost:5173>. Vite proxies `/api` to `http://127.0.0.1:3000` (override with `VITE_API_PROXY_TARGET`).
+
+5. Run the API integration tests (uses a separate `password_manager_test` database on the same MySQL server):
+
+   ```bash
+   npm run server:test
+   ```
+
+## API
+
+All request and response bodies are JSON. Errors use `{ "error": "message" }`.
+
+| Method | Path | Auth | Body | Response |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/health` | — | — | `{ "status": "ok" }` |
+| `POST` | `/api/auth/register` | — | `{ "email", "authKey" }` | `201 { "user": { "id", "email" } }` + `pm_session` cookie |
+| `POST` | `/api/auth/login` | — | `{ "email", "authKey" }` | `200 { "user": { "id", "email" } }` + `pm_session` cookie |
+| `POST` | `/api/auth/logout` | cookie | — | `204` |
+| `GET` | `/api/auth/me` | cookie | — | `{ "user": { "id", "email" } }` |
+| `GET` | `/api/vault` | cookie | — | `{ "vault": <envelope> \| null }` |
+| `PUT` | `/api/vault` | cookie | `{ "vault": <envelope> }` | `{ "ok": true }` |
+
+`email` is normalized to lowercase, and `authKey` is a 64-character lowercase hex string derived in the browser. The vault envelope format is validated with a strict JSON schema (`additionalProperties: false`, no coercion, max ciphertext size 8 MB).
+
+## Database
+
+Migrations live in `server/sql/` and are applied in filename order; applied files are tracked in `schema_migrations`. To change the schema, add a new `NNN_description.sql` file — do not edit an applied migration.
+
+| Table | Purpose |
+| --- | --- |
+| `users` | `id`, unique `email`, scrypt `auth_hash`, timestamps |
+| `sessions` | `user_id`, unique SHA-256 `token_hash`, `expires_at`, `created_at` |
+| `vaults` | `user_id` (primary key), encrypted `envelope` JSON, timestamps |
+| `schema_migrations` | Applied migration filenames |
+
+Deleting a user cascades to their sessions and vault.
 
 ## Security notes
 
-- Vault contents are encrypted as a whole with AES-256-GCM.
-- A random 16-byte salt and 12-byte nonce are generated for each encryption.
-- PBKDF2-HMAC-SHA-256 with 600,000 iterations derives the AES key using the Web Crypto API. This is a browser-native compromise; Argon2id would be preferable where a vetted implementation is available.
-- The master password is not persisted by the app.
-- The browser app must be served from localhost or HTTPS for secure Web Crypto APIs.
-- Clipboard access is browser-permission dependent.
-- This is a useful personal project starter, not a professionally audited password manager. Do not use it as the only copy of critical credentials until it has been reviewed and tested.
+- **Zero-knowledge vault:** the vault is encrypted as a whole with AES-256-GCM using a key derived from the master password with PBKDF2-HMAC-SHA-256 (600,000 iterations, random 16-byte salt and 12-byte nonce per save). The server never receives the master password or plaintext credentials.
+- **Login verifier:** `authKey = PBKDF2-SHA-256(master password, "personal-password-manager:auth:v1:" + email, 600,000)` as hex. The server hashes it with scrypt (`N=16384, r=8, p=1`, random salt) and compares in constant time. Unknown emails still run a dummy scrypt verification to reduce timing differences.
+- **Sessions:** random 256-bit token in an `HttpOnly`, `SameSite=Lax` cookie (`Secure` when `COOKIE_SECURE=true`, the default in production). Only the SHA-256 hash of the token is stored. Sessions expire after `SESSION_TTL_DAYS` (default 14) and are revoked on logout. The master password is kept in memory only (no `sessionStorage`).
+- **Rate limiting:** `/api/auth/register` and `/api/auth/login` are limited to `AUTH_RATE_LIMIT_MAX` requests per IP per minute (default 20).
+- **Over HTTPS:** the Docker setup terminates TLS at Nginx. In any other deployment, serve the app over HTTPS and set `COOKIE_SECURE=true`.
+- **MySQL transport:** `DB_ALLOW_PUBLIC_KEY_RETRIEVAL=true` is the default so MySQL 8's `caching_sha2_password` works over localhost and the private compose network. For a remote database, disable it and use TLS or a pinned `serverPublicKey`.
+- **Limits:** a weak master password can still be brute-forced offline if both the database and a user's vault ciphertext leak. Use a long, unique master password. This remains a personal project and has not been professionally audited.
+- **Legacy local vault:** if a pre-account IndexedDB vault exists and decrypts with the master password used during registration, it is uploaded to the new account and removed from IndexedDB. Otherwise it is left untouched.
 
-## Notes
+## Project structure
 
-The UI intentionally excludes dashboard pages, password generation, registration, cloud sync, and backend services.
+```
+src/                      React frontend (Material UI with a warm "Paper" color-token theme)
+  theme.ts                    MUI theme + Paper color tokens
+  components/AuthScreen.tsx   Sign in / create account / unlock screens
+  services/api.ts             Fetch wrapper for /api
+  services/authCrypto.ts      authKey derivation and input validation
+  services/crypto.ts          Vault encryption (AES-256-GCM)
+  services/storage.ts         Legacy IndexedDB vault reader for migration
+server/                   Fastify + MySQL API (separate npm package)
+  sql/001_init.sql            Schema migration
+  src/app.ts                  Routes, auth, validation
+  src/config.ts               Environment configuration
+  src/security.ts             scrypt hashing and session tokens
+  src/db/migrate.ts           Migration runner (runs on startup)
+  test/api.test.ts            Integration tests against MySQL
+docker-compose.yml        MySQL + API + Nginx stack
+nginx.conf                Static frontend + /api reverse proxy
+```
