@@ -2,6 +2,12 @@
 
 A password vault with a **Fastify + MySQL** backend. Accounts are authenticated with an email and master password, and the vault is still **encrypted in the browser** (AES-256-GCM) before it is synced. The server only ever stores ciphertext.
 
+## Documentation
+
+- [Documentation index](docs/README.md) — reading paths and documentation conventions
+- [Project Overview](docs/PROJECT_OVERVIEW.md) — product purpose, features, user experience, security at a glance, and deployment options
+- [Technical Documentation](docs/TECHNICAL_DOCUMENTATION.md) — architecture, cryptography, API reference, database schema, frontend/backend internals, configuration, deployment, and threat analysis
+
 ## Features
 
 - Account creation, sign-in, and sign-out, with tab-scoped auto-restore after a browser refresh (`sessionStorage` auth flag)
@@ -9,7 +15,7 @@ A password vault with a **Fastify + MySQL** backend. Accounts are authenticated 
 - HttpOnly session cookies, scrypt-hashed login verifiers, rate-limited auth endpoints
 - Credential table: add, edit, delete, search, reveal/copy passwords, notes
 - Tailwind CSS interface built around a warm "Paper" design-token theme, responsive credential cards on small screens, and a floating row action menu
-- Larger, easier-to-read typography and 44px+ button/input targets for accessibility
+- Larger, easier-to-read typography plus bigger buttons, inputs, and icon targets for accessibility
 - One-click opening of a credential's IP address/host in a new browser tab
 - Encrypted JSON import/export
 - Automatic migration of a pre-account local (IndexedDB) vault when creating an account with the same master password
@@ -156,6 +162,7 @@ server/                   Fastify + MySQL API (separate npm package)
   src/security.ts             scrypt hashing and session tokens
   src/db/migrate.ts           Migration runner (runs on startup)
   test/api.test.ts            Integration tests against MySQL
+docs/                     Project overview, technical documentation, and docs index
 docker-compose.yml        MySQL + API + Nginx stack
 nginx.conf                Static frontend + /api reverse proxy
 ```
