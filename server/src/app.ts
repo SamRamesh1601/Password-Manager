@@ -1,10 +1,15 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
 import type { Pool, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import type { AppConfig } from "./config.js";
+import { HttpError as CodedHttpError } from "./authz/authorize.js";
 import { createPool } from "./db/pool.js";
+import { withTransaction } from "./db/tx.js";
+import { registerVaultRoutes } from "./routes/vaults.js";
+import { writeAudit } from "./services/audit.js";
+import { createPersonalVault } from "./services/vaults.js";
 import { generateSessionToken, hashAuthKey, hashSessionToken, verifyAuthKey } from "./security.js";
 import type { AuthUser, EncryptedVaultEnvelope } from "./types.js";
 
@@ -177,8 +182,16 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
             const authHash = await hashAuthKey(request.body.authKey);
             let userId: number;
             try {
-                const [result] = await pool.execute<ResultSetHeader>("INSERT INTO users (email, auth_hash) VALUES (?, ?)", [email, authHash]);
-                userId = Number(result.insertId);
+                userId = await withTransaction(pool, async (connection) => {
+                    const [result] = await connection.execute<ResultSetHeader>(
+                        "INSERT INTO users (email, auth_hash, public_id) VALUES (?, ?, ?)",
+                        [email, authHash, randomUUID()]
+                    );
+                    const newUserId = Number(result.insertId);
+                    await createPersonalVault(connection, newUserId);
+                    await writeAudit(connection, { vaultId: null, actorId: newUserId, action: "user.registered", resourceType: "user", resourceId: String(newUserId) });
+                    return newUserId;
+                });
             } catch (error) {
                 if (isDuplicateEntry(error)) {
                     throw httpError(409, "An account with this email already exists.");
@@ -262,6 +275,8 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
         }
     );
 
+    await registerVaultRoutes(app, { pool, requireUser });
+
     app.setNotFoundHandler((_request, reply) => {
         return reply.code(404).send({ error: "Not found." });
     });
@@ -275,6 +290,10 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
         }
         if (error.statusCode === 400 && error.code?.startsWith("FST_ERR_CTP")) {
             return reply.code(400).send({ error: "Invalid request body." });
+        }
+
+        if (error instanceof CodedHttpError) {
+            return reply.code(error.statusCode).send({ error: error.message, code: error.code });
         }
 
         const statusCode =
