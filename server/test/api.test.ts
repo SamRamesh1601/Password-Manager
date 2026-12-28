@@ -49,16 +49,23 @@ function sampleVault(label: string) {
     };
 }
 
+// vault_spaces.owner_id is ON DELETE RESTRICT (never silently delete a vault others may depend on),
+// so tests remove the vaults they created before removing the users.
+async function cleanupTestUsers() {
+    await pool.execute("DELETE FROM vault_spaces WHERE owner_id IN (SELECT id FROM users WHERE email LIKE ?)", ["test-%@example.test"]);
+    await pool.execute("DELETE FROM users WHERE email LIKE ?", ["test-%@example.test"]);
+}
+
 before(async () => {
     await migrate(config);
     const built = await buildApp(config);
     app = built.app;
     pool = built.pool;
-    await pool.execute("DELETE FROM users WHERE email LIKE ?", ["test-%@example.test"]);
+    await cleanupTestUsers();
 });
 
 after(async () => {
-    await pool.execute("DELETE FROM users WHERE email LIKE ?", ["test-%@example.test"]);
+    await cleanupTestUsers();
     await app.close();
 });
 

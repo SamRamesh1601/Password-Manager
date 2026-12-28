@@ -1,10 +1,17 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
 import type { Pool, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import type { AppConfig } from "./config.js";
+import { HttpError as CodedHttpError } from "./authz/authorize.js";
 import { createPool } from "./db/pool.js";
+import { withTransaction } from "./db/tx.js";
+import { registerCryptoRoutes } from "./routes/crypto.js";
+import { registerSessionRoutes } from "./routes/sessions.js";
+import { registerVaultRoutes } from "./routes/vaults.js";
+import { writeAudit } from "./services/audit.js";
+import { createPersonalVault } from "./services/vaults.js";
 import { generateSessionToken, hashAuthKey, hashSessionToken, verifyAuthKey } from "./security.js";
 import type { AuthUser, EncryptedVaultEnvelope } from "./types.js";
 
@@ -92,6 +99,30 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
         ajv: { customOptions: { removeAdditional: false, coerceTypes: false } },
     });
 
+    // Must be set before any plugin is registered: routes bind the error handler that exists when they are added.
+    app.setErrorHandler((error: Error & { statusCode?: number; code?: string; validation?: unknown }, request, reply) => {
+        if (error.validation) {
+            return reply.code(400).send({ error: `Invalid request: ${error.message}` });
+        }
+        if (error.statusCode === 413 || error.code === "FST_ERR_CTP_BODY_TOO_LARGE") {
+            return reply.code(413).send({ error: "Request body is too large." });
+        }
+        if (error.statusCode === 400 && error.code?.startsWith("FST_ERR_CTP")) {
+            return reply.code(400).send({ error: "Invalid request body." });
+        }
+
+        if (error instanceof CodedHttpError) {
+            return reply.code(error.statusCode).send({ error: error.message, code: error.code });
+        }
+
+        const statusCode =
+            typeof error.statusCode === "number" && error.statusCode >= 400 && error.statusCode < 500 ? error.statusCode : 500;
+        if (statusCode >= 500) {
+            request.log.error({ err: error }, "Unhandled request error");
+        }
+        return reply.code(statusCode).send({ error: statusCode >= 500 ? "Internal server error." : error.message });
+    });
+
     await app.register(cookie);
     await app.register(rateLimit, { global: false });
 
@@ -107,13 +138,14 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
         secure: config.cookieSecure,
     };
 
-    async function createSession(userId: number, reply: FastifyReply): Promise<void> {
+    async function createSession(userId: number, reply: FastifyReply, userAgent?: string): Promise<void> {
         const token = generateSessionToken();
         const expiresAt = new Date(Date.now() + config.sessionTtlDays * 86_400_000);
-        await pool.execute("INSERT INTO sessions (user_id, token_hash, expires_at) VALUES (?, ?, ?)", [
+        await pool.execute("INSERT INTO sessions (user_id, token_hash, expires_at, user_agent, last_seen_at) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP(3))", [
             userId,
             hashSessionToken(token),
             expiresAt,
+            userAgent ? userAgent.slice(0, 255) : null,
         ]);
         reply.setCookie(SESSION_COOKIE, token, {
             ...cookieOptions,
@@ -129,7 +161,7 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
 
         const tokenHash = hashSessionToken(token);
         const [rows] = await pool.execute<RowDataPacket[]>(
-            `SELECT u.id, u.email, s.expires_at
+            `SELECT u.id, u.email, s.id AS session_id, s.expires_at
              FROM sessions s
              INNER JOIN users u ON u.id = s.user_id
              WHERE s.token_hash = ?
@@ -150,6 +182,12 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
         }
 
         request.user = { id: Number(row.id), email: String(row.email) };
+
+        // Keep "last seen" roughly current without writing on every request.
+        await pool.execute(
+            "UPDATE sessions SET last_seen_at = CURRENT_TIMESTAMP(3) WHERE id = ? AND (last_seen_at IS NULL OR last_seen_at < CURRENT_TIMESTAMP(3) - INTERVAL 5 MINUTE)",
+            [Number(row.session_id)]
+        );
     }
 
     app.get("/api/health", async () => {
@@ -177,8 +215,16 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
             const authHash = await hashAuthKey(request.body.authKey);
             let userId: number;
             try {
-                const [result] = await pool.execute<ResultSetHeader>("INSERT INTO users (email, auth_hash) VALUES (?, ?)", [email, authHash]);
-                userId = Number(result.insertId);
+                userId = await withTransaction(pool, async (connection) => {
+                    const [result] = await connection.execute<ResultSetHeader>(
+                        "INSERT INTO users (email, auth_hash, public_id) VALUES (?, ?, ?)",
+                        [email, authHash, randomUUID()]
+                    );
+                    const newUserId = Number(result.insertId);
+                    await createPersonalVault(connection, newUserId);
+                    await writeAudit(connection, { vaultId: null, actorId: newUserId, action: "user.registered", resourceType: "user", resourceId: String(newUserId) });
+                    return newUserId;
+                });
             } catch (error) {
                 if (isDuplicateEntry(error)) {
                     throw httpError(409, "An account with this email already exists.");
@@ -186,7 +232,7 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
                 throw error;
             }
 
-            await createSession(userId, reply);
+            await createSession(userId, reply, request.headers["user-agent"]);
             const user: AuthUser = { id: userId, email };
             return reply.code(201).send({ user });
         }
@@ -217,7 +263,7 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
 
             await pool.execute("DELETE FROM sessions WHERE expires_at <= UTC_TIMESTAMP(3)").catch(() => undefined);
             const user: AuthUser = { id: Number(row.id), email: String(row.email) };
-            await createSession(user.id, reply);
+            await createSession(user.id, reply, request.headers["user-agent"]);
             return { user };
         }
     );
@@ -262,27 +308,12 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
         }
     );
 
+    await registerVaultRoutes(app, { pool, requireUser });
+    await registerCryptoRoutes(app, { pool, requireUser });
+    await registerSessionRoutes(app, { pool, requireUser, sessionCookieName: SESSION_COOKIE });
+
     app.setNotFoundHandler((_request, reply) => {
         return reply.code(404).send({ error: "Not found." });
-    });
-
-    app.setErrorHandler((error: Error & { statusCode?: number; code?: string; validation?: unknown }, request, reply) => {
-        if (error.validation) {
-            return reply.code(400).send({ error: `Invalid request: ${error.message}` });
-        }
-        if (error.statusCode === 413 || error.code === "FST_ERR_CTP_BODY_TOO_LARGE") {
-            return reply.code(413).send({ error: "Request body is too large." });
-        }
-        if (error.statusCode === 400 && error.code?.startsWith("FST_ERR_CTP")) {
-            return reply.code(400).send({ error: "Invalid request body." });
-        }
-
-        const statusCode =
-            typeof error.statusCode === "number" && error.statusCode >= 400 && error.statusCode < 500 ? error.statusCode : 500;
-        if (statusCode >= 500) {
-            request.log.error({ err: error }, "Unhandled request error");
-        }
-        return reply.code(statusCode).send({ error: statusCode >= 500 ? "Internal server error." : error.message });
     });
 
     if (ownsPool) {

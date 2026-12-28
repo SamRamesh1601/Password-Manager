@@ -1,12 +1,14 @@
-import type { AuthUser, EncryptedVault } from "../types";
+import type { AuthUser, EncryptedVault, VaultRelation, VaultSummary } from "../types";
 
 export class ApiError extends Error {
     status: number;
+    code: string | undefined;
 
-    constructor(status: number, message: string) {
+    constructor(status: number, message: string, code?: string) {
         super(message);
         this.name = "ApiError";
         this.status = status;
+        this.code = code;
     }
 }
 
@@ -21,6 +23,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
             credentials: "same-origin",
             ...options,
             headers: {
+                // Required by the server's CSRF guard on V2 routes; harmless on V1 routes.
+                "X-PM-Client": "1",
                 ...(options.body ? { "Content-Type": "application/json" } : {}),
                 ...(options.headers ?? {}),
             },
@@ -45,7 +49,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
             data && typeof data === "object" && "error" in data && typeof (data as { error: unknown }).error === "string"
                 ? (data as { error: string }).error
                 : `Request failed with status ${response.status}.`;
-        throw new ApiError(response.status, message);
+        const code =
+            data && typeof data === "object" && "code" in data && typeof (data as { code: unknown }).code === "string"
+                ? (data as { code: string }).code
+                : undefined;
+        throw new ApiError(response.status, message, code);
     }
 
     return data as T;
@@ -70,4 +78,12 @@ export const api = {
             method: "PUT",
             body: JSON.stringify({ vault }),
         }),
+    listVaults: (relation?: VaultRelation) =>
+        request<{ vaults: VaultSummary[] }>(`/api/vaults${relation ? `?relation=${relation}` : ""}`),
+    createProject: (input: { name: string; description?: string | null }) =>
+        request<{ vault: VaultSummary }>("/api/vaults", { method: "POST", body: JSON.stringify(input) }),
+    updateProject: (id: string, input: { baseRowVersion: number; name?: string; description?: string | null }) =>
+        request<{ vault: VaultSummary }>(`/api/vaults/${id}`, { method: "PATCH", body: JSON.stringify(input) }),
+    deleteProject: (id: string, confirmName: string) =>
+        request<void>(`/api/vaults/${id}`, { method: "DELETE", body: JSON.stringify({ confirmName }) }),
 };

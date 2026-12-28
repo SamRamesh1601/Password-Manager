@@ -108,6 +108,9 @@ All request and response bodies are JSON. Errors use `{ "error": "message" }`.
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/health` | — | — | `{ "status": "ok" }` |
 | `POST` | `/api/auth/register` | — | `{ "email", "authKey" }` | `201 { "user": { "id", "email" } }` + `pm_session` cookie |
+| `GET` | `/api/auth/sessions` | session | — | `200 { sessions: [...] }` (device label, last seen, current flag) |
+| `POST` | `/api/auth/sessions/revoke-others` | session + `X-PM-Client: 1` | — | Signs out all other devices |
+| `DELETE` | `/api/auth/sessions/:id` | session + `X-PM-Client: 1` | — | Revoke one other session |
 | `POST` | `/api/auth/login` | — | `{ "email", "authKey" }` | `200 { "user": { "id", "email" } }` + `pm_session` cookie |
 | `POST` | `/api/auth/logout` | cookie | — | `204` |
 | `GET` | `/api/auth/me` | cookie | — | `{ "user": { "id", "email" } }` |
@@ -166,3 +169,21 @@ docs/                     Project overview, technical documentation, and docs in
 docker-compose.yml        MySQL + API + Nginx stack
 nginx.conf                Static frontend + /api reverse proxy
 ```
+
+
+## V2 work in progress
+
+See `docs/V2_PROGRESS.md` for status and `docs/V2_*.md` for design. Nginx now serves a strict Content-Security-Policy and rate-limits `/api/`; HSTS is left commented out in `nginx.conf` because it applies per hostname — enable it for real domains. The client sends `X-PM-Client: 1` on all requests (CSRF guard on V2 routes).
+
+### V2 encryption APIs (checkpoint 3, not yet used by the UI)
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET`/`PUT` | `/api/keys/me` | Wrapped ECDH P-256 key record (opaque to the server). `PUT` once; `409 KEYS_EXIST` afterwards. |
+| `GET`/`PUT` | `/api/vaults/:id/envelope/me` | The caller's HPKE-wrapped vault key. `PUT` initializes a vault (owner only, once). |
+| `GET` | `/api/vaults/:id/credentials[/:cid]` | Encrypted records. |
+| `PUT` | `/api/vaults/:id/credentials/:cid` | Create with a client UUID (record version 1). |
+| `PATCH` | `/api/vaults/:id/credentials/:cid` | Body includes `baseRecordVersion`; `409 VERSION_CONFLICT` if stale. |
+| `DELETE` | `/api/vaults/:id/credentials/:cid?baseRecordVersion=n` | `204`. |
+
+Write routes need `X-PM-Client: 1`. Run the browser crypto tests with `npm run test:crypto`.

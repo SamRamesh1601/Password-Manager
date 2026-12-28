@@ -18,6 +18,9 @@ import {
 import ActionMenu from "./components/ActionMenu";
 import AuthScreen, { type AuthSubmit } from "./components/AuthScreen";
 import CredentialDialog from "./components/CredentialDialog";
+import Placeholder from "./modules/common/Placeholder";
+import AppNav, { type AppView } from "./modules/navigation/AppNav";
+import ProjectsPanel from "./modules/projects/ProjectsPanel";
 import { toWebUrl } from "./services/address";
 import { ApiError, api, isUnauthorized } from "./services/api";
 import { MASTER_PASSWORD_MIN_LENGTH, deriveAuthKey, isValidEmail, normalizeEmail } from "./services/authCrypto";
@@ -64,6 +67,7 @@ export default function App() {
     const [visibleIds, setVisibleIds] = useState<Set<string>>(new Set());
     const [menuAnchor, setMenuAnchor] = useState<{ id: string; el: HTMLElement } | null>(null);
     const [message, setMessage] = useState("");
+    const [view, setView] = useState<AppView>("personal");
     const fileInput = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
@@ -185,6 +189,7 @@ export default function App() {
     }
 
     function resetVaultState() {
+        setView("personal");
         setMasterPassword("");
         setCredentials([]);
         setVisibleIds(new Set());
@@ -518,6 +523,25 @@ export default function App() {
                 </div>
             </header>
 
+            <AppNav current={view} onChange={setView} />
+
+            {view !== "personal" && (
+                <section className="mx-auto w-full max-w-[1160px] flex-1 px-4 pt-7 pb-8 sm:px-7 sm:pt-10">
+                    {view === "projects" && <ProjectsPanel relation="owned" onUnauthorized={handleExpiredSession} />}
+                    {view === "shared" && <ProjectsPanel relation="shared" onUnauthorized={handleExpiredSession} />}
+                    {view === "invitations" && (
+                        <Placeholder title="Invitations" description="Invitations to join projects will appear here. Sharing is not available yet." />
+                    )}
+                    {view === "activity" && (
+                        <Placeholder title="Activity" description="Security-relevant events for your vaults will appear here in a later release." />
+                    )}
+                    {view === "settings" && (
+                        <Placeholder title="Settings" description="Session management, recovery key and security settings will appear here in a later release." />
+                    )}
+                </section>
+            )}
+
+            {view === "personal" && (
             <section className="mx-auto w-full max-w-[1160px] flex-1 px-4 pt-7 pb-8 sm:px-7 sm:pt-10">
                 <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:mb-8 sm:flex-row sm:items-center">
                     <div className="min-w-0">
@@ -741,6 +765,7 @@ export default function App() {
                     <p className="text-xs">Your data is encrypted before syncing to your account.</p>
                 </div>
             </section>
+            )}
 
             <CredentialDialog
                 open={dialogOpen}
