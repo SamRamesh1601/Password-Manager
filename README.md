@@ -29,6 +29,15 @@ Browser (React)
   │                   └─► PBKDF2 (600k) + random salt ─► AES-256-GCM vault (never leaves browser in plaintext)
   └─ fetch /api/* ─► Nginx ─► Fastify (server/) ─► MySQL (users, sessions, vaults)
 ```
+Browser (React)
+  ├─ master password ─┬─► PBKDF2 (600k) + email salt ─► authKey ─► POST /api/auth/* (login verifier)
+  │                   └─► PBKDF2 (600k) + random salt ─► AES-256-GCM vault (never leaves browser in plaintext)
+  └─ fetch /api/* ─► Nginx ─► Fastify (server/) ─► MySQL (users, sessions, vaults)
+```
+
+- Only the derived `authKey` is sent to the server; the master password never leaves the browser.
+- The server hashes the `authKey` again with scrypt before storing it.
+- `vaults.envelope` is the encrypted vault blob produced by `src/services/crypto.ts`; the API validates its shape and stores it as-is.
 
 - Only the derived `authKey` is sent to the server; the master password never leaves the browser.
 - The server hashes the `authKey` again with scrypt before storing it.
