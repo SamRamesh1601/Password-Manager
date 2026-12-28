@@ -28,3 +28,22 @@ export type EncryptedVault = {
     iv: string;
     ciphertext: string;
 };
+
+export type VaultRelation = "personal" | "owned" | "shared";
+
+export type VaultSummary = {
+    id: string;
+    type: "personal" | "project";
+    name: string;
+    description: string | null;
+    role: string;
+    relation: VaultRelation;
+    cryptoState: "uninitialized" | "ready";
+    keyVersion: number;
+    rotationRequired: boolean;
+    rowVersion: number;
+    memberCount: number;
+    credentialCount: number;
+    createdAt: string;
+    updatedAt: string;
+};
